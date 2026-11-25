@@ -18,4 +18,5 @@
 
 # IDE
 .vscode/
-.idea/
+.idea/*.zip
+.DS_Store
