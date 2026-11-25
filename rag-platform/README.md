@@ -10,14 +10,14 @@ Kashyap's Enterprise RAG Protoype Project — Master To-Do
 |      | Connectors                   | Files, web, DB, APIs, cloud sources                              | ✅ Done               |
 | **M2**     | Parsing & Extraction         | PDF, HTML, DOCX, TXT, tables, metadata                           | ✅ Done               |
 | **M3**     | Chunking                     | Chunking strategies, boundaries, overlap, semantic structure     | 🔵 **Current**              |
-| **M4**     | Embeddings                   | Embedding abstraction, batching, caching, model management       | ⬜              |
-| **M5**     | Indexing                     | Vector index, inverted index, metadata index                     | ⬜              |
-| **M6**     | User Query                   | Query API, validation, request lifecycle                         | ⬜              |
-| **M7**     | Query Understanding          | Normalization, rewriting, decomposition, intent                  | ⬜              |
-| **M8**     | Hybrid Retrieval             | BM25/lexical + vector + fusion                                   | ⬜              |
-| **M9**    | Reranking                    | Cross-encoder/reranker abstraction and ranking pipeline          | ⬜              |
-| **M10**    | Context Assembly             | Deduplication, diversity, ordering, token budgeting              | ⬜              |
-| **M112**    | Generation                   | LLM abstraction, prompts, streaming, answer generation           | ⬜              |
+| **M4**     | Embeddings                   | Embedding abstraction, batching, caching, model management       | ✅              |
+| **M5**     | Indexing                     | Vector index, inverted index, metadata index                     | ✅              |
+| **M6**     | User Query                   | Query API, validation, request lifecycle                         | ✅              |
+| **M7**     | Query Understanding          | Normalization, rewriting, decomposition, intent                  | ✅              |
+| **M8**     | Hybrid Retrieval             | BM25/lexical + vector + fusion                                   | ✅              |
+| **M9**    | Reranking                    | Cross-encoder/reranker abstraction and ranking pipeline          | ✅              |
+| **M10**    | Context Assembly             | Deduplication, diversity, ordering, token budgeting              | ✅              |
+| **M11**    | Generation                   | LLM abstraction, prompts, streaming, answer generation           | ⬜              |
 | **M12**    | Citations                    | Provenance, source attribution, citation rendering               | ⬜              |
 | **M13**    | Feedback                     | User feedback, signals, feedback storage                         | ⬜              |
 | **M14**    | Evaluation                   | Retrieval + generation evaluation, datasets, metrics             | ⬜              |

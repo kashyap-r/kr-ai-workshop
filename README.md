@@ -8,97 +8,6 @@ Any resemblance to enterprise architectures reflects publicly known design patte
 Project 1: Multi-provider LLM Client
 
 Project 2: Enterprise RAG Platform
-The phases of this project...
-Phase A — Foundation
-M0.1  Project / Environment
-M0.2A Domain Models
-M0.2B Identity / Document Model
-M0.2C Domain Contracts
-STATUS: ✅ COMPLETE
-
-Phase B — Ingestion
-M1    Source Abstraction / Connectors
-M2    Document Parsing
-M3    Chunking
-STATUS: ✅ COMPLETE
-
-Phase C — Engineering Infrastructure
-M3.5  Golden Dataset + Evaluation Foundation
-M3.6  Structured Logging
-M3.7  Pipeline Execution Context / Correlation
-M3.8  Ingestion Pipeline / CLI
-STATUS: ✅ COMPLETE
-
-—————————   12th Sep  —————————
-Phase D — RAG Core
-M4    Embeddings & Vector Store
-STATUS: ✅ COMPLETE
-
-—————————   15th Sep  —————————
-M5    Indexing
-M6    Query API / Query Entry Point
-STATUS: ✅ COMPLETE
-
-—————————   16th Sep  —————————
-
-M7    Query Understanding
-M8    Hybrid Retrieval
-M9    Reranking
-M10  Context Assembly
-STATUS: ✅ COMPLETE
-
-M11   Generation
-M12   Citations
-
-—————————   28th Nov  —————————
-
-Phase E — RAG Quality
-M13   Evaluation Runner
-M14   Retrieval Evaluation
-
-—————————   30th Nov  —————————
-
-M15   Generation / Grounding Evaluation
-M16   Failure Analysis
-M17   Chunking / Retrieval Experiments
-M18   Feedback
-
-———————— Ignore for now ————————
-Phase F — Production Engineering
-M19   Observability
-M20   Reliability / Error Handling
-M21   Performance / Cost
-M22   Security / Guardrails
-M23   Deployment / Scaling
-M24   Multi-tenancy / Governance
-
-—————————   3rd Dec  —————————
-Phase G — TypeScript / Agent Platform
-M25   TypeScript API
-M26   Session / State
-
-—————————   5th Dec  —————————
-M27   Tool Abstraction
-M28   Agent Runtime
-
-—————————   7th Dec  —————————
-M29   Planning / Orchestration
-M30   Tool Routing
-
-—————————   10th Dec to 15th Dec —————————
-M31   Agent + RAG Integration
-M32   Action Tools
-M33   Guardrails / Authorization
-M34   Streaming
-M35   MCP
-M36   A2A / Multi-Agent Architecture
-
-—————————   18th Sep  —————————
-Phase H — Final Production Demo 
-M37   End-to-End Demo
-M38   Evaluation Dashboard / Report
-M39   Architecture Review
-M40   Interview Walkthrough
 
 Project 3: Enterprise-llmops-on-AWS
 
@@ -109,8 +18,6 @@ This repository contains multiple demonstration projects. Click on any project b
 
 *   **[Project 1 Name](./project-1-backend)** — A Python/FastAPI microservice handling real-time data streaming.
 *   **[Project 2 Name](./project-2-frontend)** — A Next.js dashboard featuring clean state management and responsive UI components.
-
-
 
 # 📂 Project Name
 
