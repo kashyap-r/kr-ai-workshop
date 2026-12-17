@@ -109,10 +109,16 @@ On Techniques
     - what does it do ? 
     - what informtion does it contain?
 3. When I am extracting page content from within an organization, say for example a confluence page, how does it work?
+4. What metadata needs to be stored? Where / How to store the metadata?
+    - For traceability 
+    - Obesrvability and monitoring
+5. How to check for updates on the pages?
+On Storage Options (both structured data and metadata): 
+- Is raw data stored as-is from various sources (permanently or per org data retention policy)
+- Does the extraction of data from various sources also involve Parsing & Extraction (Extract text, 
+headings, tables, lists, layout) or this is best implemented as a separate step in the process?
+Since, data from various sources also needs to be processed (parsing and extraction), is it better done separately?
+- If so, what are the trade-offs?
+- Data storage format (bronze/silver/gold layers) - which data goes where ?
 
 
-
-On Scalability 
-
-
-On Storage Options: 

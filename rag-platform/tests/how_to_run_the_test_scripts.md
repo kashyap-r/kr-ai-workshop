@@ -7,13 +7,11 @@ To run the tests after API changes
 uv run pytest tests/retrieval tests/query tests/api
 
 -----------------------
-
-Running the COntext Builder Pipeline 
+Running the Context Builder Pipeline 
 
 uv run pytest
 uv run mypy src/rag_platform
 uv run ruff check src tests
-
 
 ----------------------------
 
@@ -64,8 +62,6 @@ Finally:
 uv run uvicorn api:app --reload
 
 and the curl test above.
-
-
 
 Note: Just to test the one script 
 ex. uv run pytest tests/api/test_api.py -v
