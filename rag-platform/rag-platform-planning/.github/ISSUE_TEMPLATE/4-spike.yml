@@ -1,0 +1,16 @@
+name: Spike / deep dive
+description: A time-boxed investigation that ends in a decision
+title: "[E10.S??] DD-??: "
+labels: ["type:spike", "project:rag-platform", "area:docs"]
+body:
+  - {type: textarea, id: question, attributes: {label: The design question}, validations: {required: true}}
+  - {type: textarea, id: options, attributes: {label: Options to compare}}
+  - {type: input, id: timebox, attributes: {label: Time box, placeholder: "e.g. 2 days"}}
+  - type: textarea
+    id: ac
+    attributes:
+      label: Acceptance criteria
+      value: |
+        - [ ] Deep-dive doc merged under docs/deep-dives/ following the template
+        - [ ] Runnable notebook merged under notebooks/ and scored on the shared eval set
+        - [ ] One-line entry added to the decision log

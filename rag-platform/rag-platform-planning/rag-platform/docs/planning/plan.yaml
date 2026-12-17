@@ -1,0 +1,436 @@
+# RAG Platform delivery plan: single source of truth for the work breakdown.
+#
+# Edit this file, then:
+#   uv run scripts/planning/plan.py validate   # check structure
+#   uv run scripts/planning/plan.py render     # refresh the breakdown in docs/planning/PLANNING.md
+#   uv run scripts/planning/plan.py sync       # create any missing GitHub issues (never overwrites existing ones)
+#
+# Hierarchy: epic -> story (or spike) -> task -> subtasks (checklist inside the task issue).
+# IDs are permanent. Never renumber; add new ones at the end (E11, E03.S05, E03.S05.T04 ...).
+# status: todo | in-progress | done | dropped     size: XS | S | M | L | XL     priority: P0 | P1 | P2
+# Stories and tasks inherit milestone, areas and priority from their parent unless they set their own.
+
+project:
+  repo: kashyap-r/kr-ai-workshop
+  scope_label: "project:rag-platform"
+  board_title: "RAG Platform: Delivery"
+
+labels:
+  - {name: "type:epic",  color: "5319E7", description: "An outcome-sized body of work made of stories"}
+  - {name: "type:story", color: "1D76DB", description: "A user-visible capability with acceptance criteria"}
+  - {name: "type:spike", color: "FBCA04", description: "Time-boxed investigation (deep dive) producing a decision"}
+  - {name: "type:task",  color: "0E8A16", description: "A concrete unit of engineering work"}
+  - {name: "type:bug",   color: "D73A4A", description: "Something is broken"}
+  - {name: "P0", color: "B60205", description: "Must have for the current milestone"}
+  - {name: "P1", color: "D93F0B", description: "Should have"}
+  - {name: "P2", color: "C5DEF5", description: "Nice to have / later"}
+  - {name: "area:repo",       color: "BFD4F2", description: "Repo hygiene, CI, docs"}
+  - {name: "area:ingestion",  color: "BFD4F2", description: "Sources, parsing, chunking, IDs"}
+  - {name: "area:retrieval",  color: "BFD4F2", description: "Indexing, hybrid search, rerank, context"}
+  - {name: "area:eval",       color: "BFD4F2", description: "Golden sets, harnesses, metrics"}
+  - {name: "area:generation", color: "BFD4F2", description: "LLM answers, citations, abstention"}
+  - {name: "area:security",   color: "BFD4F2", description: "Access control, PII, safety"}
+  - {name: "area:agents",     color: "BFD4F2", description: "Agent loop, tools, memory, guardrails"}
+  - {name: "area:providers",  color: "BFD4F2", description: "Model provider adapters"}
+  - {name: "area:infra",      color: "BFD4F2", description: "Postgres, Redis, compose, observability"}
+  - {name: "area:ui",         color: "BFD4F2", description: "TypeScript chat UI and streaming BFF"}
+  - {name: "area:docs",       color: "BFD4F2", description: "Architecture docs, ADRs, deep dives"}
+
+milestones:
+  - key: P1
+    title: "Phase 1: Retrieval pipeline (M0-M10)"
+    description: "Original milestone plan: ingestion through context assembly. Completed Sep 2026."
+    due: "2026-09-23"
+  - key: S0
+    title: "S0: Shareable and correct"
+    description: "Repo safe to share; critical data-integrity findings from the Nov 2026 review fixed."
+    due: null
+  - key: S1
+    title: "S1: Measured baseline"
+    description: "Golden set v1 and baseline retrieval numbers. Every later change is measured against it."
+    due: null
+  - key: S2
+    title: "S2: Grounded answers"
+    description: "Generation with citations and abstention, scored on the golden set."
+    due: null
+  - key: S3
+    title: "S3: Access-aware retrieval"
+    description: "Principal-aware ACL pre-filtering and a deterministic rules engine exposed as a tool."
+    due: null
+  - key: S4
+    title: "S4: Agent core and evaluation"
+    description: "Agent loop, tools, guardrails, memory, providers, sandbox; agent vs workflow measured."
+    due: null
+  - key: S5
+    title: "S5: Demo and showcase"
+    description: "Chat UI, architecture walkthrough, demo video."
+    due: null
+  - key: DD
+    title: "Deep dives (ongoing)"
+    description: "One design question per deep dive: doc + runnable notebook + decision log entry."
+    due: null
+
+epics:
+  # ---------------------------------------------------------------- history
+  - id: E00
+    title: "Retrieval pipeline foundation (M0-M10)"
+    milestone: P1
+    status: done
+    priority: P0
+    areas: [ingestion, retrieval]
+    goal: >-
+      Build an end-to-end retrieval pipeline over a fictional multi-country HR corpus
+      (ZCompanyLLC: Sweden, Germany, India): ingest, parse, chunk, embed, index, query,
+      understand, retrieve (hybrid), rerank and assemble context.
+    why: >-
+      Learn and demonstrate enterprise RAG engineering contract-first, with strict typing,
+      tests and an ADR for every major decision.
+    links: ["rag-platform/README.md (original M0-M25 table)", "rag-platform/docs/decisions/"]
+    stories:
+      - {id: E00.S01, title: "M0: Engineering foundation (scaffold, domain models, identity)", status: done, done_on: "2026-09-06",
+         acceptance: ["uv + Python/TS structure", "Typed domain contracts and document identity model", "ADRs M0.1-M0.6"]}
+      - {id: E00.S02, title: "M1-M2: Sources, connectors and parsing", status: done, done_on: "2026-09-06",
+         acceptance: ["Source abstraction and registry", "File connectors", "PDF/DOCX/HTML/TXT parsing", "ADRs M1, M2"]}
+      - {id: E00.S03, title: "M3: Chunking, test dataset and centralized logging", status: done, done_on: "2026-09-09",
+         acceptance: ["Chunking strategies", "Synthetic HR test dataset", "JSON logging with request IDs", "ADR M3, M3.1, M3.5"]}
+      - {id: E00.S04, title: "M4: Embeddings and vector store experiments", status: done, done_on: "2026-09-12",
+         acceptance: ["Embedding abstraction with batching", "Chroma store tested end-to-end", "ADRs M4.1, M4.5"]}
+      - {id: E00.S05, title: "M5: Indexing and incremental index lifecycle", status: done, done_on: "2026-09-15",
+         acceptance: ["Vector + inverted index", "Manifest-based incremental indexing", "Index validation scripts", "ADRs M5.0, M5.1"]}
+      - {id: E00.S06, title: "M6-M7: Query API and query understanding", status: done, done_on: "2026-09-16",
+         acceptance: ["FastAPI query endpoint", "Rules-first query understanding with LLM fallback", "ADR M6.0"]}
+      - {id: E00.S07, title: "M8-M9: Hybrid retrieval (BM25 + dense, RRF) and cross-encoder rerank", status: done, done_on: "2026-09-18",
+         acceptance: ["BM25 + dense fused with RRF", "Cross-encoder reranker", "ADR M8.0"]}
+      - {id: E00.S08, title: "M10: Context assembly and E2E test", status: done, done_on: "2026-09-19",
+         acceptance: ["Dedup, ordering, token budgeting", "E2E run to context assembly", "95 tests passing, mypy --strict clean"]}
+      - {id: E00.S09, title: "Documentation pass and code + design review", status: done, done_on: "2026-11-25",
+         acceptance: ["Architecture docs 0-10", "Code review and design review written", "Re-plan from M11-M25 to slices S0-S5"]}
+
+  # ---------------------------------------------------------------- S0
+  - id: E01
+    title: "Repo hygiene and shareability"
+    milestone: S0
+    priority: P0
+    areas: [repo]
+    goal: "Make the repository safe and pleasant for an outside reviewer to clone, read and run."
+    why: "First impressions: third-party files in history, stale docs and missing CI undercut otherwise solid engineering."
+    out_of_scope: ["Restructuring the monorepo"]
+    stories:
+      - id: E01.S01
+        title: "Remove third-party content from the repo and its history"
+        size: M
+        story: "As the repo owner, I want no third-party copyrighted documents in the repo or its history, so that it is safe to share publicly."
+        acceptance:
+          - "No third-party PDFs under docs/ in HEAD"
+          - "History rewritten (git filter-repo) and force-pushed; verified with git log --all -- <path>"
+          - "README states the corpus is synthetic"
+        tasks:
+          - {id: E01.S01.T01, title: "Inventory third-party files in docs/ and history", size: XS,
+             subtasks: ["List PDFs and their origin", "Decide keep/replace-with-link/delete for each"]}
+          - {id: E01.S01.T02, title: "Rewrite history with git filter-repo", size: S,
+             subtasks: ["Back up the repo", "Run filter-repo for the listed paths", "Force-push and re-clone to verify"]}
+      - id: E01.S02
+        title: "Untrack generated artifacts"
+        size: S
+        story: "As a reviewer, I want only source in git, so that the repo is small and diffs are meaningful."
+        acceptance: ["node_modules, logs, *.egg-info and sqlite files untracked", ".gitignore covers them", "Fresh clone still runs the tests"]
+        tasks:
+          - {id: E01.S02.T01, title: "Extend .gitignore and git rm --cached generated files", size: XS,
+             subtasks: ["node_modules/", "logs/", "src/*.egg-info/", "*.sqlite / chroma data"]}
+      - id: E01.S03
+        title: "Continuous integration"
+        size: S
+        story: "As a reviewer, I want a green CI badge, so that I can trust tests and types without running them."
+        acceptance: ["GitHub Actions runs ruff, mypy --strict and pytest on push and PR for rag-platform/", "Badge in README", "Runs in under 5 minutes"]
+        tasks:
+          - {id: E01.S03.T01, title: "Add rag-platform CI workflow", size: S,
+             subtasks: ["uv setup with cache", "ruff + mypy --strict", "pytest with coverage summary", "Path filter on rag-platform/**"]}
+      - id: E01.S04
+        title: "Accurate README and planning docs"
+        size: S
+        story: "As a reviewer, I want the README to tell me what this is, its status and how to run it in five minutes."
+        acceptance: ["Milestone table reflects reality and links PLANNING.md", "Quickstart verified on a clean clone", "Architecture diagram embedded", "Links to ADRs, deep dives and the project board"]
+        tasks:
+          - {id: E01.S04.T01, title: "Rewrite rag-platform README", size: S,
+             subtasks: ["What/why in 5 lines", "Status table linked to PLANNING.md", "Quickstart", "Doc map"]}
+          - {id: E01.S04.T02, title: "Fix the template root README of the monorepo", size: XS,
+             subtasks: ["One line per sub-project", "Point to rag-platform as the flagship"]}
+
+  - id: E02
+    title: "Data integrity and provenance"
+    milestone: S0
+    priority: P0
+    areas: [ingestion, retrieval]
+    goal: "Every chunk has a stable ID and full provenance on every retrieval path; query-understanding output is actually used."
+    why: >-
+      Review findings C1-C3: IDs change on every ingestion run (0/85 stable), the dense path loses
+      metadata so citations are impossible, and computed filters/rewrites are ignored.
+    links: ["Code review C1, C2, C3", "Design review D4"]
+    stories:
+      - id: E02.S01
+        title: "Stable document and chunk IDs across ingestion runs"
+        size: M
+        story: "As the indexing pipeline, I want deterministic IDs, so that incremental indexing and eval labels survive re-ingestion."
+        acceptance: ["Re-ingesting an unchanged corpus yields 100% identical doc and chunk IDs (test)", "Changed document -> new version, same logical ID", "ADR records the ID scheme and why UUIDv7 alone does not fix it"]
+        tasks:
+          - {id: E02.S01.T01, title: "Write failing stability test (ingest twice, compare IDs)", size: XS}
+          - {id: E02.S01.T02, title: "Implement deterministic source ID / persisted source registry", size: M,
+             subtasks: ["ID = hash(source_uri, logical path)", "Chunk ID = hash(doc version, chunk ordinal, content hash)", "Migration note for existing indexes"]}
+          - {id: E02.S01.T03, title: "ADR: identity scheme v2", size: XS}
+      - id: E02.S02
+        title: "Canonical chunk store with hydration"
+        size: L
+        story: "As the retrieval layer, I want indexes to return (id, score) and hydrate from one store, so that every result carries full metadata."
+        acceptance: ["Postgres holds documents and chunks (system of record)", "Chroma/BM25 return IDs and scores only", "Results from both paths carry identical metadata after RRF (test)", "docker-compose brings up Postgres"]
+        tasks:
+          - {id: E02.S02.T01, title: "Postgres schema and repository for documents and chunks", size: M, areas: [infra],
+             subtasks: ["Tables: documents, document_versions, chunks", "Repository interface + tests (testcontainers or compose)", "docker-compose service"]}
+          - {id: E02.S02.T02, title: "Hydration step after fusion", size: S,
+             subtasks: ["Batch fetch by IDs", "Preserve rank order", "Test: dense-only hit has full metadata"]}
+          - {id: E02.S02.T03, title: "Sensitivity tags and owner metadata at ingestion", size: S, areas: [security],
+             subtasks: ["Tiers: public / internal / personal / restricted", "Tag rules per document type", "Stored on chunk rows"]}
+      - id: E02.S03
+        title: "Use query-understanding output in retrieval and rerank"
+        size: S
+        story: "As a user, I want my query's detected country, intent and rewrite to shape retrieval, so that answers are more relevant."
+        acceptance: ["Extracted filters applied as metadata pre-filters", "Reranker scores against the rewritten query", "Test per path; before/after numbers once S1 exists"]
+        tasks:
+          - {id: E02.S03.T01, title: "Wire filters and expansions into hybrid retrieval", size: S}
+          - {id: E02.S03.T02, title: "Rerank with the rewritten query", size: XS}
+
+  # ---------------------------------------------------------------- S1
+  - id: E03
+    title: "Evaluation foundation"
+    milestone: S1
+    priority: P0
+    areas: [eval]
+    goal: "A versioned golden set and harness so every later decision is backed by numbers."
+    why: "Design review headline: evaluation came last, so most decisions so far are unmeasured."
+    links: ["DD-00", "Design review D1, D2"]
+    stories:
+      - id: E03.S01
+        title: "Golden set v1 with span-based labels"
+        size: M
+        story: "As an engineer, I want ~40 labelled questions whose labels survive re-chunking, so that I can compare pipeline variants fairly."
+        acceptance: ["~40 questions tagged single-hop, multi-hop, structured, out-of-scope, access-restricted", "Labels are (doc_path, quote) spans", "Versioned file with schema validation", "At least 5 per tag"]
+        tasks:
+          - {id: E03.S01.T01, title: "Label schema and loader", size: S, subtasks: ["Pydantic model", "Span-to-chunk resolver", "Tests"]}
+          - {id: E03.S01.T02, title: "Write and review the 40 questions", size: M, subtasks: ["Draft per tag", "Check each quote resolves", "Freeze as v1"]}
+      - id: E03.S02
+        title: "Retrieval eval harness and baseline"
+        size: M
+        story: "As an engineer, I want one command that scores retrieval, so that I get recall@k, MRR, nDCG, latency per variant."
+        acceptance: ["CLI: eval retrieval --variant X writes a JSON + markdown report", "Baseline numbers for dense, BM25, hybrid, hybrid+rerank committed", "Per-tag breakdown"]
+        tasks:
+          - {id: E03.S02.T01, title: "Harness: metrics, runner, report", size: M}
+          - {id: E03.S02.T02, title: "Run and commit baseline report", size: S}
+      - id: E03.S03
+        title: "DD-00: Evaluation foundations"
+        type: spike
+        milestone: DD
+        size: M
+        acceptance: ["docs/deep-dives/DD-00-evaluation.md and notebook merged", "Second (harder) corpus chosen", "Decision log updated"]
+
+  # ---------------------------------------------------------------- S2
+  - id: E04
+    title: "Grounded generation and citations"
+    milestone: S2
+    priority: P0
+    areas: [generation]
+    goal: "Answers that cite their evidence and abstain when evidence is missing."
+    why: "Original M11-M12; turns retrieval into a usable assistant and makes hallucination measurable."
+    stories:
+      - id: E04.S01
+        title: "Answer generation service"
+        size: M
+        story: "As an employee, I want a direct answer to my HR question, so that I don't read five policies."
+        acceptance: ["POST /answer streams tokens (SSE)", "Prompt template versioned", "Timeouts and one retry", "Uses provider-neutral ModelClient"]
+        tasks:
+          - {id: E04.S01.T01, title: "ModelClient interface + first provider", size: S, areas: [providers]}
+          - {id: E04.S01.T02, title: "Answer endpoint with streaming", size: M}
+      - id: E04.S02
+        title: "Citations and abstention"
+        size: M
+        story: "As a user, I want every claim linked to a source, and an honest 'I don't know' when the corpus doesn't say."
+        acceptance: ["Each answer sentence maps to >=1 chunk ID", "Out-of-scope questions abstain >=90% on the golden set", "Citation correctness and faithfulness scored"]
+        tasks:
+          - {id: E04.S02.T01, title: "Citation format and renderer", size: S}
+          - {id: E04.S02.T02, title: "Abstention policy (score threshold + model instruction)", size: S}
+          - {id: E04.S02.T03, title: "Answer eval: correctness, faithfulness, citation accuracy", size: M, areas: [eval]}
+
+  # ---------------------------------------------------------------- S3
+  - id: E05
+    title: "Access control and rules engine"
+    milestone: S3
+    priority: P0
+    areas: [security]
+    goal: "Users only ever see what their role allows, and rule-based questions are answered deterministically."
+    why: "The corpus's real challenge is access control and multi-hop rule reasoning (leave, notice periods, holidays per jurisdiction)."
+    links: ["Design review D5", "DD-11"]
+    stories:
+      - id: E05.S01
+        title: "Principal-aware ACL pre-filter"
+        size: M
+        story: "As an employee, I must not see a colleague's PIP notes; as HR, I can."
+        acceptance: ["Caller principal (employee / manager / HR) on every request", "Filtering happens before ranking", "Zero leaks on access-restricted golden questions (test in CI)"]
+        tasks:
+          - {id: E05.S01.T01, title: "Principal model and employee table", size: S}
+          - {id: E05.S01.T02, title: "Pre-filter in both lexical and dense paths", size: M}
+          - {id: E05.S01.T03, title: "ACL leak test suite", size: S, areas: [eval]}
+      - id: E05.S02
+        title: "Jurisdiction rules engine as a tool"
+        size: M
+        story: "As a user asking 'how many leave days do I have left', I want an exact number, not an LLM guess."
+        acceptance: ["Rules for SE, DE, IN leave and holidays encoded as data", "Typed function with tests", "Callable as a tool with JSON schema"]
+        tasks:
+          - {id: E05.S02.T01, title: "Encode rules and holiday calendars", size: M}
+          - {id: E05.S02.T02, title: "Expose as tool with schema", size: S, areas: [agents]}
+
+  # ---------------------------------------------------------------- S4
+  - id: E06
+    title: "Agent core"
+    milestone: S4
+    priority: P0
+    areas: [agents]
+    goal: "A controllable agent loop that plans, calls tools, remembers and stays within budget."
+    why: "Moves the platform from retrieval to reasoning and decisions; measured against a fixed workflow on the same eval set."
+    links: ["DD-12", "DD-13", "DD-18"]
+    stories:
+      - id: E06.S01
+        title: "Agent loop with tool registry and router"
+        size: L
+        story: "As a user with a multi-hop question, I want the system to plan and call the right tools."
+        acceptance: ["Tool registry with typed schemas (read vs write effects)", "Router chooses workflow vs agent by query type", "Tool errors returned as values, not exceptions"]
+        tasks:
+          - {id: E06.S01.T01, title: "Tool registry and schemas", size: M}
+          - {id: E06.S01.T02, title: "Agent loop (plan, act, observe)", size: M}
+          - {id: E06.S01.T03, title: "Router: workflow vs agent", size: S}
+      - id: E06.S02
+        title: "Guardrails: Guardian, Ledger and HITL"
+        size: M
+        story: "As an operator, I want every run bounded in steps, cost and time, and write actions approved by a human."
+        acceptance: ["Iteration cap, loop detection, token/cost budget enforced (tests)", "Ledger records tokens, cost, latency, cache hits per step", "Write tools pause for approval"]
+        tasks:
+          - {id: E06.S02.T01, title: "Guardian (caps, loop detection, budgets)", size: S}
+          - {id: E06.S02.T02, title: "Ledger per step", size: S}
+          - {id: E06.S02.T03, title: "HITL approval gate for write tools", size: S}
+      - id: E06.S03
+        title: "Conversation memory, run state and context packing"
+        size: L
+        story: "As a user, I want follow-up questions to work and long runs to survive restarts."
+        acceptance: ["Validated, immutable message records; bounded history", "Summarisation past a token budget", "Run state persisted in Postgres; runs resumable", "Context packer allocates budget across system, tools, evidence, history"]
+        tasks:
+          - {id: E06.S03.T01, title: "Conversation state component with edge-case tests", size: M,
+             subtasks: ["Empty/invalid roles and content", "Ordering and concurrency", "Bounded size", "Serialisation"]}
+          - {id: E06.S03.T02, title: "Persisted run state and resume", size: M, areas: [infra]}
+          - {id: E06.S03.T03, title: "Context packer with budgets", size: S}
+
+  - id: E07
+    title: "Model providers and sandboxed code execution"
+    milestone: S4
+    priority: P1
+    areas: [providers]
+    goal: "Provider-neutral model access with tool calling and prompt caching, plus a safe code-execution tool."
+    links: ["DD-16", "DD-17"]
+    stories:
+      - id: E07.S01
+        title: "Two provider adapters with tool calling and prompt caching"
+        size: L
+        story: "As the platform, I want to swap or fall back between providers without touching agent code."
+        acceptance: [">=2 providers behind ModelClient", "Tool calling and prompt caching implemented per provider", "Fallback chain on errors/timeouts", "Benchmark: tool-call reliability, latency, cost, cache savings"]
+        tasks:
+          - {id: E07.S01.T01, title: "Second provider adapter", size: M}
+          - {id: E07.S01.T02, title: "Prompt caching + cache-hit metrics", size: S}
+          - {id: E07.S01.T03, title: "Fallback chain and provider benchmark", size: M, areas: [eval]}
+      - id: E07.S02
+        title: "Sandboxed run_code tool"
+        size: M
+        areas: [agents, security]
+        story: "As a user asking calendar arithmetic across countries, I want the agent to compute it in code, safely."
+        acceptance: ["Code runs with no network and CPU/memory/time limits", "Escape attempts in tests are blocked", "Threat model documented (Node vm is not a boundary)"]
+        tasks:
+          - {id: E07.S02.T01, title: "Docker-based sandbox runner", size: M}
+          - {id: E07.S02.T02, title: "Tool wrapper and abuse tests", size: S}
+
+  - id: E08
+    title: "Agent evaluation and observability"
+    milestone: S4
+    priority: P0
+    areas: [eval, infra]
+    goal: "Numbers that show when the agent beats the workflow, at what cost, and that it is safe."
+    links: ["DD-14", "DD-15"]
+    stories:
+      - id: E08.S01
+        title: "Tracing with Langfuse"
+        size: S
+        acceptance: ["Self-hosted Langfuse in compose", "Every run traced with steps, tool calls, tokens", "Eval scores attached to traces"]
+        tasks:
+          - {id: E08.S01.T01, title: "Langfuse in compose and SDK instrumentation", size: S}
+      - id: E08.S02
+        title: "Agent vs workflow comparison"
+        size: M
+        acceptance: ["Table: accuracy, cost per correct answer, p50/p95 latency, steps, by query tag", "Committed report with commit SHA"]
+        tasks:
+          - {id: E08.S02.T01, title: "Trajectory and task-success metrics", size: M}
+          - {id: E08.S02.T02, title: "Run comparison and write up", size: S, areas: [docs]}
+      - id: E08.S03
+        title: "Safety evaluation suite"
+        size: M
+        areas: [eval, security]
+        acceptance: ["ACL-leak, prompt-injection-document and HITL-bypass cases", "Runs in CI; results in report"]
+        tasks:
+          - {id: E08.S03.T01, title: "Plant prompt-injection documents in the corpus", size: S}
+          - {id: E08.S03.T02, title: "Safety cases and CI job", size: S}
+
+  # ---------------------------------------------------------------- S5
+  - id: E09
+    title: "Demo and showcase"
+    milestone: S5
+    priority: P1
+    areas: [ui, docs]
+    goal: "Anyone can understand and see the system working in five minutes."
+    stories:
+      - id: E09.S01
+        title: "TypeScript chat UI and streaming BFF"
+        size: M
+        acceptance: ["SSE streaming answers with citations", "Typed client generated from the FastAPI OpenAPI schema; Zod validation", "Role switcher to demo ACL"]
+        tasks:
+          - {id: E09.S01.T01, title: "BFF with typed client", size: S}
+          - {id: E09.S01.T02, title: "Chat UI with citations and role switcher", size: M}
+      - id: E09.S02
+        title: "Architecture walkthrough and demo video"
+        size: M
+        areas: [docs]
+        acceptance: ["Current-state architecture diagram", "README walkthrough with eval numbers", "3-5 minute video"]
+        tasks:
+          - {id: E09.S02.T01, title: "Architecture diagrams (C4 context + container)", size: S}
+          - {id: E09.S02.T02, title: "Record and link demo video", size: S}
+
+  # ---------------------------------------------------------------- deep dives
+  - id: E10
+    title: "Deep-dive series: design decisions and trade-offs"
+    milestone: DD
+    priority: P2
+    areas: [docs]
+    goal: "Each deep dive answers one design question with a doc, a runnable notebook and a decision-log entry."
+    links: ["Deep-dive plan and templates"]
+    stories:
+      - {id: E10.S01, type: spike, title: "DD-01: Data cleaning and normalization", areas: [ingestion]}
+      - {id: E10.S02, type: spike, title: "DD-02: Chunking strategies", areas: [ingestion]}
+      - {id: E10.S03, type: spike, title: "DD-03: Embedding model selection", areas: [retrieval]}
+      - {id: E10.S04, type: spike, title: "DD-04: Vector storage and index structures", areas: [retrieval]}
+      - {id: E10.S05, type: spike, title: "DD-05: Lexical and hybrid retrieval, fusion", areas: [retrieval]}
+      - {id: E10.S06, type: spike, title: "DD-06: Query understanding", areas: [retrieval]}
+      - {id: E10.S07, type: spike, title: "DD-07: Reranking", areas: [retrieval]}
+      - {id: E10.S08, type: spike, title: "DD-08: Context assembly", areas: [retrieval]}
+      - {id: E10.S09, type: spike, title: "DD-09: Generation model selection", areas: [generation]}
+      - {id: E10.S10, type: spike, title: "DD-10: Citations, faithfulness and hallucination", areas: [generation]}
+      - {id: E10.S11, type: spike, title: "DD-11: Access control, PII and multi-tenancy", areas: [security]}
+      - {id: E10.S12, type: spike, title: "DD-12: From RAG to agents", priority: P0, areas: [agents]}
+      - {id: E10.S13, type: spike, title: "DD-13: Agent reliability and controls", priority: P0, areas: [agents]}
+      - {id: E10.S14, type: spike, title: "DD-14: Agent evaluation", priority: P0, areas: [eval]}
+      - {id: E10.S15, type: spike, title: "DD-15: Observability, operations and scale", areas: [infra]}
+      - {id: E10.S16, type: spike, title: "DD-16: LLM provider APIs in depth", priority: P0, areas: [providers]}
+      - {id: E10.S17, type: spike, title: "DD-17: Code-generation agents and sandboxed execution", priority: P0, areas: [agents, security]}
+      - {id: E10.S18, type: spike, title: "DD-18: Agent memory, state and context packing", priority: P0, areas: [agents]}
+      - {id: E10.S19, type: spike, title: "DD-19: Adaptive model routing with bandits (stretch)", areas: [providers]}

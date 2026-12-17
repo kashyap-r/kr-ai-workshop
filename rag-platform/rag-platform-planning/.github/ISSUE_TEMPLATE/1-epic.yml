@@ -1,0 +1,13 @@
+name: Epic
+description: An outcome-sized body of work made of stories
+title: "[E??] "
+labels: ["type:epic", "project:rag-platform"]
+body:
+  - type: markdown
+    attributes:
+      value: "Prefer adding epics to `rag-platform/docs/planning/plan.yaml` and running `plan.py sync`. Use this form for quick additions, then back-fill the YAML."
+  - {type: textarea, id: goal, attributes: {label: Goal, description: "The outcome in one or two sentences."}, validations: {required: true}}
+  - {type: textarea, id: why, attributes: {label: Why, description: "Problem, evidence or finding that motivates it."}, validations: {required: true}}
+  - {type: textarea, id: oos, attributes: {label: Out of scope}}
+  - {type: textarea, id: links, attributes: {label: Links, description: "ADRs, deep dives, review findings."}}
+  - {type: input, id: planid, attributes: {label: Plan ID, placeholder: "E11"}}
