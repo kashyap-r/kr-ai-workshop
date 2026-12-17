@@ -110,10 +110,17 @@ class Store:
 def extract(url: str, html: bytes) -> tuple[dict, list[str]]:
     soup = BeautifulSoup(html, "html.parser")
     canonical = soup.find("link", rel="canonical")
-    canonical_url = normalize_url(urljoin(url, canonical["href"])) if canonical and canonical.get("href") else url
+    canonical_href = canonical.get("href") if canonical else None
+    canonical_url = normalize_url(urljoin(url, canonical_href)) if isinstance(canonical_href, str) else url
 
-    links = [urljoin(url, a["href"]) for a in soup.find_all("a", href=True)]
-    robots_meta = (soup.find("meta", attrs={"name": "robots"}) or {}).get("content", "").lower()
+    links = [
+        urljoin(url, href)
+        for a in soup.find_all("a", href=True)
+        if isinstance((href := a.get("href")), str)
+    ]
+    robots_tag = soup.find("meta", attrs={"name": "robots"})
+    robots_content = robots_tag.get("content", "") if robots_tag else ""
+    robots_meta = robots_content.lower() if isinstance(robots_content, str) else ""
 
     for tag in soup(["script", "style", "noscript", "nav", "footer", "header", "aside", "form"]):
         tag.decompose()
