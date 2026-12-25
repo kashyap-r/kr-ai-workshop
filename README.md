@@ -1,71 +1,57 @@
 # kr-ai-workshop
 
-## Disclaimer
-This repository houses my applied, engineering and platform work in the world of AI as I navigate through learning and also build POCs or prototypes of platforms, products as I envisage the real world applications. This projects in this repository are an independent educational and research implementation created to demonstrate software engineering, data engineering, machine learning, and system design concepts.
-It is not affiliated with or derived from any proprietary code, datasets, or intellectual property belonging to any past or present employer.
-Any resemblance to enterprise architectures reflects publicly known design patterns and industry best practices.
+Code for my AI engineering projects and prototypes. Design docs, decisions and notes live in **[kr-tech-docs](https://github.com/kashyap-r/kr-tech-docs)**.
 
-Project 1: Multi-provider LLM Client
+## Projects
 
-Project 2: Enterprise RAG Platform
+| Project | What it does | Status | Docs |
+|---|---|---|---|
+| **[rag-platform](rag-platform)** | RAG pipeline built without a framework: ingestion, chunking, hybrid search, reranking, context assembly | Answer generation in progress | [Architecture and decisions](https://github.com/kashyap-r/kr-tech-docs/tree/main/projects/rag-platform) |
+| **[multi-provider-llm-client](multi-provider-llm-client)** | One interface for Ollama, Gemini and Groq, with retries, metrics and structured logs | Core built, tests being updated | [README](multi-provider-llm-client/README.md) |
+| **[code-review-agent](code-review-agent)** | Collects the changes between two Git revisions, as the base for a review agent | First milestone | [Start here](code-review-agent/START-HERE.md) |
 
-Project 3: Enterprise-llmops-on-AWS
+**Practice code:** [typescript](typescript), [ts-agent-runtime](ts-agent-runtime), [python](python) and [ai-Xplorer](ai-Xplorer).
 
+## RAG Platform
 
-## 📂 Available Projects
+![RAG Platform architecture](https://raw.githubusercontent.com/kashyap-r/kr-tech-docs/main/diagrams/rag-platform.png)
 
-This repository contains multiple demonstration projects. Click on any project below to view its specific setup instructions and technical details:
+You need Python 3.14 and [uv](https://docs.astral.sh/uv/). The sample data is a fictional HR corpus, included in the repo.
 
-*   **[Project 1 Name](./project-1-backend)** — A Python/FastAPI microservice handling real-time data streaming.
-*   **[Project 2 Name](./project-2-frontend)** — A Next.js dashboard featuring clean state management and responsive UI components.
+```bash
+git clone https://github.com/kashyap-r/kr-ai-workshop.git
+cd kr-ai-workshop/rag-platform
+uv sync
 
-# 📂 Project Name
+uv run python scripts/1.ingest_documents.py
+uv run python scripts/2.0.chunk_documents.py
+uv run python scripts/5.0.index_documents.py
+uv run uvicorn rag_platform.api:app --reload
+```
 
-A portfolio and demonstration repository showcasing clean code architecture, problem-solving, and modern engineering practices. This project is built to demonstrate technical capabilities to potential employers, engineering managers, and technical recruiters.
+Then ask a question from a second terminal:
 
----
+```bash
+curl -X POST http://127.0.0.1:8000/query \
+  -H "Content-Type: application/json" \
+  -d '{"query": "How many days can an employee in India work remotely each week?", "top_k": 5}'
+```
 
-## 🚀 Purpose & Overview
-*Provide a concise 2-3 sentence summary of what this specific project does, the problem it solves, and why you built it.*
+The API returns the best-matching passages and the assembled context. It doesn't write an answer yet.
 
-### 🛠️ Core Tech Stack
-*   **Frontend / Backend / Language:** e.g., TypeScript, Python, Go
-*   **Frameworks & Libraries:** e.g., Next.js, FastAPI, Docker
-*   **Testing & CI/CD:** e.g., Jest, PyTest, GitHub Actions
+## Multi-Provider LLM Client
 
----
+![LLM client architecture](https://raw.githubusercontent.com/kashyap-r/kr-tech-docs/main/diagrams/multi-provider-llm-client.png)
 
-## 💼 Portfolio Notice & Instructions
+```bash
+cd kr-ai-workshop/multi-provider-llm-client
+pip install -e .
+cp .env-example .env    # choose a provider and fill in the settings
+python examples/ask.py
+```
 
-### For Hiring Managers & Technical Recruiters
-You are highly encouraged to explore this codebase to evaluate my skills. To review this project locally, you can clone and run it using the following steps:
+## About this repository
 
-1. **Clone the repository:**
-   ```bash
-   git clone https://github.com
-   ```
-2. **Install dependencies:**
-   ```bash
-   # Add your install command here (e.g., npm install or pip install -r requirements.txt)
-   ```
-3. **Run the local development server or test suites:**
-   ```bash
-   # Add your run/test command here (e.g., npm run dev or pytest)
-   ```
+These are independent learning projects. They aren't affiliated with, or derived from, the code, data or intellectual property of any past or present employer. Third-party libraries belong to their authors.
 
-### For Students & Interview Candidates (Academic Integrity)
-If you are working on a similar assignment, take-home challenge, or university project, please use this repository **strictly for reference and inspiration**. Do not plagiarize, copy paste, or submit this code as your own work.
-
----
-
-## ⚖️ License, Disclaimers & Liability
-
-This repository is public and legally protected under the terms of the **MIT License**. 
-
-### 1. Warranty & Liability Disclaimer
-THE SOFTWARE IS PROVIDED **"AS IS"**, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-
-### 2. Third-Party Code Acknowledgement
-While the core architecture and logic of this project are my original work, this repository may leverage open-source packages, standard design patterns, or framework boilerplates. I do not claim proprietary ownership over any included third-party libraries, asset files, or standard tutorial setups. All credit belongs to their respective original authors.
-
-For full license terms, please see the accompanying [LICENSE](LICENSE) file in the root directory.
+Released under the [MIT License](LICENSE).
