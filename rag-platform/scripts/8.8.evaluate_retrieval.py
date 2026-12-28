@@ -14,7 +14,13 @@ import json
 from pathlib import Path
 
 from rag_platform.embeddings import SentenceTransformerEmbeddingModel
-from rag_platform.retrieval import BM25IndexStore, BM25Retriever, DenseRetriever, HybridRetriever, RRFFusion
+from rag_platform.retrieval import (
+    BM25IndexStore,
+    BM25Retriever,
+    DenseRetriever,
+    HybridRetriever,
+    RRFFusion,
+)
 from rag_platform.retrieval.evaluation import precision_at_k, recall_at_k, reciprocal_rank
 from rag_platform.vector_store import ChromaVectorStore
 

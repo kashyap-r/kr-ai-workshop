@@ -10,7 +10,6 @@ from rag_platform.retrieval import (
 )
 from rag_platform.vector_store import ChromaVectorStore
 
-
 MODEL_NAME = "BAAI/bge-small-en-v1.5"
 VECTOR_STORE_ROOT = Path(
     "data/processed/vector_store/ZCompanyLLC"

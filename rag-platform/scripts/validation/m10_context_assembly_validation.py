@@ -13,7 +13,6 @@ from rag_platform.retrieval import (
 )
 from rag_platform.vector_store import ChromaVectorStore
 
-
 MODEL_NAME = "BAAI/bge-small-en-v1.5"
 RERANKER_MODEL_NAME = "cross-encoder/ms-marco-MiniLM-L-6-v2"
 

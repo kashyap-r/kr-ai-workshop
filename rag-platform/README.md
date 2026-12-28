@@ -1,39 +1,157 @@
-Kashyap's Enterprise RAG Protoype Project — Master To-Do
+# RAG Platform
 
-| Milestone  | Area                         | Major Work                                                       | Status         |
-| ---------- | ---------------------------- | ---------------------------------------------------------------- | -------------- |
-| **M0**     | Engineering Foundation       | Repo, environments, config, tooling, contracts, tests            | 🟡 In progress |
-| **M0.1**   | Project Scaffold             | Python/TS structure, uv, tooling, CI basics                      | ✅ Done         |
-| **M0.2-A** | Domain Models                | Core entities, enums, value objects, validation                  | ✅ Done         |
-| **M0.2-B** | Identity & Logical Documents | IDs, versions, checksums, lineage, logical documents             | ✅ Done  |
-| **M1**     | Data Sources                 | Source abstraction, metadata, source registry                    | ✅ Done               |
-|      | Connectors                   | Files, web, DB, APIs, cloud sources                              | ✅ Done               |
-| **M2**     | Parsing & Extraction         | PDF, HTML, DOCX, TXT, tables, metadata                           | ✅ Done               |
-| **M3**     | Chunking                     | Chunking strategies, boundaries, overlap, semantic structure     | ✅ Done            |
-| **M4**     | Embeddings                   | Embedding abstraction, batching, caching, model management       | ✅   Done            |
-| **M5**     | Indexing                     | Vector index, inverted index, metadata index                     | ✅  Done             |
-| **M6**     | User Query                   | Query API, validation, request lifecycle                         | ✅  Done             |
-| **M7**     | Query Understanding          | Normalization, rewriting, decomposition, intent                  | ✅  Done             |
-| **M8**     | Hybrid Retrieval             | BM25/lexical + vector + fusion                                   | ✅  Done             |
-| **M9**    | Reranking                    | Cross-encoder/reranker abstraction and ranking pipeline          | ✅  Done             |
-| **M10**    | Context Assembly             | Deduplication, diversity, ordering, token budgeting              | ✅  Done             |
-| **M11**    | Generation                   | LLM abstraction, prompts, streaming, answer generation           | 🔵 **Current**              |
-| **M12**    | Citations                    | Provenance, source attribution, citation rendering               | ⬜              |
-| **M13**    | Feedback                     | User feedback, signals, feedback storage                         | ⬜              |
-| **M14**    | Evaluation                   | Retrieval + generation evaluation, datasets, metrics             | ⬜              |
-| **M15**    | Failure Analysis             | Retrieval failures, hallucination, attribution, debugging        | ⬜              |
-| **M16**    | Optimization                 | Caching, batching, indexing/retrieval optimization               | ⬜              |
-| **M17**    | Security & Guardrails        | Prompt injection, data access, content safety, isolation         | ⬜              |
-| **M18**    | Observability                | Logs, metrics, traces, RAG-specific telemetry                    | ⬜              |
-| **M19**    | Reliability                  | Retries, timeouts, fallbacks, circuit breakers, idempotency      | ⬜              |
-| **M20**    | Performance & Cost           | Latency, throughput, token cost, capacity modeling               | ⬜              |
-| **M21**    | Deployment & Scaling         | Containers, services, workers, scaling, HA                       | ⬜              |
-| **M22**    | Multi-tenancy & Governance   | Tenant isolation, RBAC, policies, audit, lifecycle               | ⬜              |
-| **M23**    | Production RAG               | Complete production architecture and operating model             | ⬜              |
-| **M24**    | Advanced RAG                 | Agentic retrieval, corrective RAG, adaptive RAG, graph RAG, etc. | ⬜              |
-| **M25**    | RAG + Agents                 | Agents, MCP, A2A, tool use, multi-agent RAG systems              | ⬜              |
+An enterprise-style assistant that answers HR questions from company documents. It's built without a RAG framework, one stage at a time, to learn how each part works. The company and its data are fictional.
 
+**Today:** it finds, ranks and assembles the right passages for a question.
+**Next:** fix the known retrieval issues, then write answers with citations.
+**After that:** agents that use this pipeline as one of their tools.
 
+```mermaid
+flowchart LR
+  D["Documents"] --> I["Load, parse,<br/>chunk, embed"] --> X[("Vector +<br/>keyword index")]
+  Q["Question"] --> U["Understand"] --> H["Hybrid search"] --> R["Rerank"] --> C["Build context"] --> G["Answer with<br/>citations"]
+  X --> H
+  A["Agent"] -. "calls RAG as a tool" .-> U
+  A -.-> T["Other tools:<br/>rules engine, actions"]
+  classDef done fill:#E7F6EE,stroke:#2C8C5A,color:#0F3D26
+  classDef todo fill:#FFFFFF,stroke:#8A94A3,color:#4B5563,stroke-dasharray:5 4
+  class D,I,X,Q,U,H,R,C done
+  class G,A,T todo
+```
 
-------------------------------------------------
+*Green is built. Dashed is planned.*
 
+## Where agents come in
+
+**When:** Stage 5, after answers are cited, measured and access-controlled. An agent repeats retrieval many times, so any weakness in it gets multiplied. The measurements also show whether an agent beats the simpler fixed pipeline.
+
+**Where:** in TypeScript, in [`ts-agent-runtime`](../ts-agent-runtime), which already holds the first type definitions. Python keeps the RAG pipeline, and the agent calls it through the query API.
+
+**Which questions need one:**
+
+| Question | Handled by |
+|---|---|
+| "How many days can I work remotely in India?" | RAG pipeline: one lookup |
+| "How much leave do I have left?" | Rules engine: an exact calculation |
+| "Compare notice periods in Germany and India for someone with 6 years' service" | Agent: several lookups plus rules |
+
+## Roadmap
+
+✅ done · 🔵 current stage · ⬜ planned
+
+| Stage | Outcome | Milestones | Status |
+|---|---|---|---|
+| **1. Foundation and ingestion** | Documents become clean, traceable chunks | M0–M3.8 | ✅ |
+| **2. Retrieval** | The right passages for a question | M4–M10 | ✅ |
+| **3. Grounded answers** | Cited answers, with quality measured | M10.5–M18 | 🔵 |
+| **4. Production readiness** | Secure, observable, reliable | M19–M24 | ⬜ |
+| **5. Agents** | Multi-step questions and actions | M25–M36 | ⬜ |
+| **6. Demo** | A walkthrough anyone can follow | M37–M39 | ⬜ |
+
+Milestones are listed in build order, so some numbers appear out of sequence. The [delivery plan](https://github.com/kashyap-r/kr-tech-docs/blob/main/projects/rag-platform/planning/PLANNING.md) breaks each one into stories and tasks.
+
+### Stage 1: Foundation and ingestion ✅
+
+| Milestone | Area | What it covers |
+|---|---|---|
+| **M0.1** | Project and environment | Python and TypeScript structure, uv, tooling |
+| **M0.2** | Domain models | Entities, document identity, contracts |
+| **M1** | Sources and connectors | Source abstraction, file connector |
+| **M2** | Parsing | PDF, Markdown, text |
+| **M3** | Chunking | Recursive splitting with overlap |
+| **M3.5** | Test data | Fictional HR documents, retrieval metrics |
+| **M3.6–M3.7** | Logging | Structured logs with request IDs |
+| **M3.8** | Ingestion pipeline | Scripts to run each step |
+
+*Later:* web, database and cloud connectors; HTML, DOCX and table parsing.
+
+### Stage 2: Retrieval ✅
+
+| Milestone | Area | What it covers |
+|---|---|---|
+| **M4** | Embeddings and vector store | bge-small-en-v1.5, ChromaDB |
+| **M5** | Indexing | Vector and keyword indexes, incremental updates |
+| **M6** | Query API | FastAPI endpoint, validation |
+| **M7** | Query understanding | Rules first, LLM for complex questions |
+| **M8** | Hybrid retrieval | Vector + BM25, combined with rank fusion |
+| **M9** | Reranking | Cross-encoder |
+| **M10** | Context assembly | Remove repeats, order, fit the token budget |
+
+### Stage 3: Grounded answers 🔵
+
+Measurement starts before generation, so every later change can be compared with a baseline. Repo clean-up and automated checks (CI) run alongside this stage.
+
+| Order | Milestone | Area | What it covers |
+|---|---|---|---|
+| 1 | **M10.5** *(new)* | Retrieval fixes | IDs that stay the same on every run, source details kept in vector results, reranking that uses the improved question |
+| 2 | **M13** | Golden set and evaluation runner | Questions with known correct passages |
+| 3 | **M14** | Retrieval evaluation | Baseline for vector, keyword, hybrid and reranked search |
+| 4 | **M11** | Generation | Prompts, LLM answers, streaming |
+| 5 | **M12** | Citations | Source for every claim, "I don't know" when there is no evidence |
+| 6 | **M15** | Grounding evaluation | Are answers supported by the sources? |
+| 7 | **M16** | Failure analysis | Sort errors into retrieval, generation or data problems |
+| 8 | **M17** | Experiments | Compare chunking and retrieval settings |
+| 9 | **M18** | Feedback | Collect user ratings and turn them into test cases |
+
+**Done when:** a committed report shows retrieval, citation and "I don't know" scores.
+
+### Stage 4: Production readiness ⬜
+
+| Order | Milestone | Area | What it covers |
+|---|---|---|---|
+| 1 | **M22** | Security and access control | People only see what their role allows; prompt-injection tests |
+| 2 | **M19** | Observability | Traces, token use and cost per request |
+| 3 | **M20** | Reliability | Timeouts, retries, fallbacks |
+| 4 | **M21** | Performance and cost | Speed, caching, cost per answer |
+| Later | **M23** | Deployment and scaling | Docker Compose first; larger scale as a design exercise |
+| Later | **M24** | Multi-tenancy and governance | Tenant isolation, audit, data lifecycle |
+
+**Done when:** no restricted document appears in any access test. M22 and M19 must be finished before Stage 5; the rest can run alongside it.
+
+### Stage 5: Agents ⬜
+
+| Order | Milestone | Area | What it covers |
+|---|---|---|---|
+| 1 | **M25** | TypeScript API | Typed client for the Python RAG service |
+| 2 | **M27** | Tool abstraction | Typed tools, marked as read or write |
+| 3 | **M31** | RAG as a tool | The pipeline becomes the agent's first tool |
+| 4 | **M27.5** *(new)* | Rules engine tool | Exact leave, notice and holiday calculations by country |
+| 5 | **M28** | Agent runtime | Plan, act, observe loop with step, time and cost limits |
+| 6 | **M28.5** *(new)* | Model providers | At least two LLM providers, with fallback |
+| 7 | **M26** | Session and state | Follow-up questions, runs that survive a restart |
+| 8 | **M29–M30** | Planning and routing | Choose between RAG, a tool or the full agent |
+| 9 | **M33** | Guardrails and authorization | Permission checks and human approval for write actions |
+| 10 | **M32** | Action tools | For example, submit a leave request |
+| 11 | **M33.5** *(new)* | Agent evaluation | Agent against fixed pipeline: accuracy, cost, speed, safety |
+| 12 | **M32.5** *(new)* | Code tool | Run generated code in a locked-down sandbox |
+| 13 | **M34** | Streaming | Live progress and answers |
+| 14 | **M35** | MCP | Share the tools through a standard protocol |
+| Stretch | **M36** | Multi-agent and A2A | Only if one agent proves not to be enough |
+
+**Done when:** a report shows which questions the agent answers better than the fixed pipeline, and at what cost.
+
+### Stage 6: Demo ⬜
+
+| Milestone | Area | What it covers |
+|---|---|---|
+| **M37** | End-to-end demo | Chat interface and a short walkthrough |
+| **M38** | Evaluation report | Results in one place |
+| **M39** | Architecture review | What worked, what didn't, what would change at scale |
+
+## Run it
+
+You need Python 3.14 and [uv](https://docs.astral.sh/uv/).
+
+```bash
+uv sync
+uv run python scripts/1.ingest_documents.py
+uv run python scripts/2.0.chunk_documents.py
+uv run python scripts/5.0.index_documents.py
+uv run uvicorn rag_platform.api:app --reload
+```
+
+Open http://127.0.0.1:8000/docs to try a question. More detail: [running the pipelines](scripts/0.how%20to%20run%20the%20pipelines.md) and [running the API](scripts/00.running_the_api.md).
+
+## Design docs
+
+In [kr-tech-docs](https://github.com/kashyap-r/kr-tech-docs/tree/main/projects/rag-platform): how each stage works, the decisions behind it, and the detailed delivery plan.

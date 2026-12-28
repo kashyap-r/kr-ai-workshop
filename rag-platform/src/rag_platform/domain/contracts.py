@@ -1,15 +1,25 @@
-"""Behavioral contracts for RAG processing components."""
-
 from collections.abc import Sequence
 from typing import Protocol
 
 from rag_platform.domain.models import (
     ContextPackage,
     DocumentChunk,
+    GenerationConfig,
+    GenerationPrompt,
+    GenerationResult,
     ParsedDocument,
     RetrievalResult,
     SourceDocument,
 )
+
+"""Behavioral contracts for RAG processing components."""
+"""
+M11 Update: Update generator to consume M10 Output and return structured
+    generation metadata
+    - Generator — application-level generation orchestration.
+    - ModelClient — communication with a specific LLM provider through a common
+    contract.
+"""
 
 
 class Parser(Protocol):
@@ -80,10 +90,11 @@ class Reranker(Protocol):
 
 
 class Generator(Protocol):
-    """Generate an answer from a query and retrieved context."""
+    """Generate an answer from an assembled context package."""
 
-    def generate(self, query: str, context: Sequence[RetrievalResult]) -> str:
+    def generate(self, context: ContextPackage) -> GenerationResult:
         ...
+
 
 
 class SourceReader(Protocol):
@@ -108,4 +119,15 @@ class ContextAssemblerContract(Protocol):
         query: str,
         results: Sequence[RetrievalResult],
     ) -> ContextPackage:
+        ...
+
+
+class ModelClient(Protocol):
+    """Provider-neutral contract for LLM text generation."""
+
+    def generate(
+        self,
+        prompt: GenerationPrompt,
+        config: GenerationConfig,
+    ) -> GenerationResult:
         ...

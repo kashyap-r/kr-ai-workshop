@@ -1,3 +1,18 @@
+"""
+The response contains
+- Query
+- Retrieval results
+- Assembled context
+- Context chunks and token count
+- Latency
+
+For M11, We'll extend it to include:
+- Generated answer
+- Provider and model information
+- Existing retrieval/context diagnostics
+
+"""
+
 from collections.abc import Awaitable, Callable
 from time import perf_counter
 from uuid import uuid4

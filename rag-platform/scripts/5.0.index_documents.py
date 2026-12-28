@@ -9,8 +9,8 @@ from rag_platform.domain.models import DocumentChunk
 from rag_platform.embeddings import SentenceTransformerEmbeddingModel
 from rag_platform.indexing import Indexer, IndexManifest
 from rag_platform.logging import configure_logging
-from rag_platform.vector_store import ChromaVectorStore
 from rag_platform.retrieval import BM25IndexStore
+from rag_platform.vector_store import ChromaVectorStore
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 CHUNKS_ROOT = PROJECT_ROOT / "data/processed/chunks/ZCompanyLLC"

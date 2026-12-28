@@ -6,6 +6,14 @@ from typing import Any
 
 from rag_platform.domain.types import ChunkID, DocumentID, SourceID, TenantID
 
+"""
+Change History:
+    1. Part of M11:
+    - GenerationPrompt: keeps logical prompt content independent of Gemini's request format.
+    - GenerationConfig: captures the small set of generation settings we need initially.
+    - GenerationResult: gives the rest of the application a consistent response, regardless
+    of provider.
+"""
 
 class SourceType(StrEnum):
     FILE = "file"
@@ -107,3 +115,31 @@ class ContextPackage:
     chunks: tuple[ContextChunk, ...]
     context_text: str
     token_count: int
+
+@dataclass(frozen=True, slots=True)
+class GenerationPrompt:
+    """Provider-neutral prompt representation for LLM generation."""
+
+    system_instruction: str
+    user_prompt: str
+
+
+@dataclass(frozen=True, slots=True)
+class GenerationConfig:
+    """Configuration for an LLM generation request."""
+
+    model: str
+    temperature: float = 0.0
+    max_output_tokens: int = 1024
+
+
+@dataclass(frozen=True, slots=True)
+class GenerationResult:
+    """Normalized result returned by an LLM provider."""
+
+    answer: str
+    provider: str
+    model: str
+    prompt_tokens: int | None = None
+    completion_tokens: int | None = None
+    finish_reason: str | None = None

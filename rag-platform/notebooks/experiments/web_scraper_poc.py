@@ -37,7 +37,8 @@ log = logging.getLogger("scraper")
 
 # ---------------------------------------------------------------- URL helpers
 def normalize_url(url: str) -> str:
-    """Canonical form for dedup: drop fragment, lowercase scheme/host, strip default ports and trailing slash."""
+    """Canonical form for dedup: drop fragment, lowercase scheme/host, 
+    strip default ports and trailing slash."""
     url, _ = urldefrag(url)
     p = urlparse(url)
     netloc = p.hostname.lower() if p.hostname else ""
