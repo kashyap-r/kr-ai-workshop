@@ -8,6 +8,7 @@ from rag_platform.domain.models import (
     ContextPackage,
     DocumentChunk,
     DocumentID,
+    GenerationResult,
     RetrievalResult,
 )
 
@@ -92,6 +93,24 @@ class FakeQueryService:
         )
 
         return results, context_package
+
+    def query_with_generation(
+        self,
+        query: str,
+        top_k: int = 5,
+    ):
+        results, context_package = self.query_with_context(
+            query=query,
+            top_k=top_k,
+        )
+
+        generation_result = GenerationResult(
+            answer="This is a generated test answer.",
+            provider="fake",
+            model="fake-model",
+        )
+
+        return results, context_package, generation_result
 
 
 api.query_service = FakeQueryService()

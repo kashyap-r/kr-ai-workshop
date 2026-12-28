@@ -1,9 +1,9 @@
+from rag_platform.domain.contracts import ModelClient
 from rag_platform.domain.models import (
     ContextPackage,
     GenerationConfig,
     GenerationResult,
 )
-from rag_platform.domain.contracts import ModelClient
 from rag_platform.generation.prompt_builder import PromptBuilder
 
 """

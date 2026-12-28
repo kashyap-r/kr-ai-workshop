@@ -1,3 +1,8 @@
+import os
+
+from dotenv import load_dotenv
+
+load_dotenv()
 from collections.abc import Awaitable, Callable
 from time import perf_counter
 from uuid import uuid4
@@ -5,10 +10,16 @@ from uuid import uuid4
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 from starlette.responses import Response
-import os
 
 from rag_platform.context import ContextAssembler
+from rag_platform.domain.models import GenerationConfig
 from rag_platform.embeddings import SentenceTransformerEmbeddingModel
+from rag_platform.generation.answer_generator import AnswerGenerator
+from rag_platform.generation.prompt_builder import PromptBuilder
+from rag_platform.generation.providers.gemini_client import (
+    GeminiModelClient,
+    GenerationError,
+)
 from rag_platform.logging import configure_logging
 from rag_platform.query import QueryService
 from rag_platform.retrieval import (
@@ -20,10 +31,6 @@ from rag_platform.retrieval import (
     RRFFusion,
 )
 from rag_platform.vector_store import ChromaVectorStore
-from rag_platform.domain.models import GenerationConfig
-from rag_platform.generation.answer_generator import AnswerGenerator
-from rag_platform.generation.prompt_builder import PromptBuilder
-from rag_platform.generation.providers.gemini_client import GeminiModelClient
 
 """
 The response contains
@@ -39,6 +46,7 @@ For M11, We'll extend it to include:
 - Existing retrieval/context diagnostics
 """
 
+
 MODEL_NAME = "BAAI/bge-small-en-v1.5"
 VECTOR_STORE_ROOT = "data/processed/vector_store/ZCompanyLLC"
 SPARSE_INDEX_PATH = f"{VECTOR_STORE_ROOT}/bm25_index.json"
@@ -46,6 +54,7 @@ COLLECTION_NAME = "zcompany_hr_chunks"
 
 DEFAULT_TOP_K = 5
 MAX_TOP_K = 20
+
 
 # -------------------------------------------------------------------
 # Logging
@@ -55,6 +64,7 @@ logger = configure_logging(
     logger_name=__name__,
     log_file="logs/api.log",
 )
+
 
 # -------------------------------------------------------------------
 # API models
@@ -68,6 +78,7 @@ class QueryRequest(BaseModel):
         le=MAX_TOP_K,
     )
 
+
 class QueryResult(BaseModel):
     chunk_id: str
     document_id: str
@@ -76,6 +87,7 @@ class QueryResult(BaseModel):
     rank: int
     metadata: dict[str, str]
 
+
 class ContextChunkResponse(BaseModel):
     chunk_id: str
     document_id: str
@@ -83,21 +95,24 @@ class ContextChunkResponse(BaseModel):
     rank: int
     token_count: int
 
+
 class ContextResponse(BaseModel):
     text: str
     chunks: list[ContextChunkResponse]
     chunk_count: int
     token_count: int
 
+
 class QueryResponse(BaseModel):
     query: str
+    answer: str
+    provider: str
+    model: str
     results: list[QueryResult]
     result_count: int
     context: ContextResponse
     latency_ms: float
-    # answer: str
-    # provider: str
-    # model: str
+
 
 # -------------------------------------------------------------------
 # Application services
@@ -118,19 +133,26 @@ def create_query_service() -> QueryService:
         embedding_model=embedding_model,
         vector_store=vector_store,
     )
+
     sparse_index = BM25IndexStore(SPARSE_INDEX_PATH)
     sparse_retriever = BM25Retriever(sparse_index)
+
     retriever = HybridRetriever(
         dense_retriever=dense_retriever,
         sparse_retriever=sparse_retriever,
         fusion=RRFFusion(),
     )
+
     reranker = CrossEncoderReranker()
 
+    # M11: Generation configuration
     generation_config = GenerationConfig(
-    model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash"),
-    temperature=0.0,
-    max_output_tokens=1024,
+        model=os.getenv(
+            "GEMINI_MODEL",
+            "gemini-2.5-flash",
+        ),
+        temperature=0.0,
+        max_output_tokens=1024,
     )
 
     prompt_builder = PromptBuilder()
@@ -143,20 +165,26 @@ def create_query_service() -> QueryService:
     )
 
     return QueryService(
-        retriever,
+        retriever=retriever,
         reranker=reranker,
         context_assembler=ContextAssembler(),
+        generator=answer_generator,
     )
 
+
 query_service = create_query_service()
+
 
 # -------------------------------------------------------------------
 # FastAPI application
 # -------------------------------------------------------------------
+
 app = FastAPI(
     title="RAG Platform Query API",
     version="0.1.0",
 )
+
+
 # -------------------------------------------------------------------
 # Request correlation and API observability
 # -------------------------------------------------------------------
@@ -166,7 +194,10 @@ async def request_logging_middleware(
     request: Request,
     call_next: Callable[[Request], Awaitable[Response]],
 ) -> Response:
-    request_id = request.headers.get("X-Request-ID") or str(uuid4())
+    request_id = (
+        request.headers.get("X-Request-ID")
+        or str(uuid4())
+    )
 
     request.state.request_id = request_id
 
@@ -216,6 +247,7 @@ async def request_logging_middleware(
 
     return response
 
+
 # -------------------------------------------------------------------
 # Health
 # -------------------------------------------------------------------
@@ -230,6 +262,7 @@ def health(request: Request) -> dict[str, str]:
     )
 
     return {"status": "ok"}
+
 
 # -------------------------------------------------------------------
 # Query
@@ -255,19 +288,11 @@ def query(
     start = perf_counter()
 
     try:
-        # results = query_service.query(
-        #     payload.query,
-        #     top_k=payload.top_k,
-        # )
-        # results, context_package = query_service.query_with_context(
-        #     payload.query,
-        #     top_k=payload.top_k,
-        # )
-
+        # M7 → M8 → M9 → M10 → M11
         results, context_package, generation_result = (
-        query_service.query_with_generation(
-                query=request.query,
-                top_k=request.top_k,
+            query_service.query_with_generation(
+                query=payload.query,
+                top_k=payload.top_k,
             )
         )
 
@@ -288,6 +313,25 @@ def query(
         raise HTTPException(
             status_code=400,
             detail=str(exc),
+        ) from exc
+
+    except GenerationError as exc:
+        latency_ms = (perf_counter() - start) * 1000
+
+        logger.exception(
+            "answer_generation_failed",
+            extra={
+                "request_id": request_id,
+                "top_k": payload.top_k,
+                "query_length": len(payload.query),
+                "latency_ms": round(latency_ms, 2),
+                "error_type": type(exc).__name__,
+            },
+        )
+
+        raise HTTPException(
+            status_code=502,
+            detail="Answer generation failed.",
         ) from exc
 
     except Exception as exc:
@@ -311,15 +355,6 @@ def query(
 
     latency_ms = (perf_counter() - start) * 1000
 
-    # logger.info(
-    #     "query_completed",
-    #     extra={
-    #         "request_id": request_id,
-    #         "top_k": payload.top_k,
-    #         "result_count": len(results),
-    #         "latency_ms": round(latency_ms, 2),
-    #     },
-    # )
     logger.info(
         "query_completed",
         extra={
@@ -328,54 +363,46 @@ def query(
             "result_count": len(results),
             "context_chunk_count": len(context_package.chunks),
             "context_token_count": context_package.token_count,
+            "provider": generation_result.provider,
+            "model": generation_result.model,
+            "prompt_tokens": generation_result.prompt_tokens,
+            "completion_tokens": generation_result.completion_tokens,
+            "finish_reason": generation_result.finish_reason,
             "latency_ms": round(latency_ms, 2),
         },
     )
 
-    # return QueryResponse(
-    #     query=payload.query,
-    #     results=[
-    #         QueryResult(
-    #             chunk_id=str(result.chunk.chunk_id),
-    #             document_id=str(result.chunk.document_id),
-    #             text=result.chunk.text,
-    #             score=result.score,
-    #             rank=result.rank,
-    #             metadata=dict(result.chunk.metadata),
-    #         )
-    #         for result in results
-    #     ],
-    #     result_count=len(results),
-    #     latency_ms=round(latency_ms, 2),
-    # )
     return QueryResponse(
-    query=payload.query,
-    results=[
-        QueryResult(
-            chunk_id=str(result.chunk.chunk_id),
-            document_id=str(result.chunk.document_id),
-            text=result.chunk.text,
-            score=result.score,
-            rank=result.rank,
-            metadata=dict(result.chunk.metadata),
-        )
-        for result in results
-    ],
-    result_count=len(results),
-    context=ContextResponse(
-        text=context_package.context_text,
-        chunks=[
-            ContextChunkResponse(
-                chunk_id=str(context_chunk.chunk.chunk_id),
-                document_id=str(context_chunk.chunk.document_id),
-                score=context_chunk.score,
-                rank=context_chunk.rank,
-                token_count=context_chunk.token_count,
+        query=payload.query,
+        answer=generation_result.answer,
+        provider=generation_result.provider,
+        model=generation_result.model,
+        results=[
+            QueryResult(
+                chunk_id=str(result.chunk.chunk_id),
+                document_id=str(result.chunk.document_id),
+                text=result.chunk.text,
+                score=result.score,
+                rank=result.rank,
+                metadata=dict(result.chunk.metadata),
             )
-            for context_chunk in context_package.chunks
+            for result in results
         ],
-        chunk_count=len(context_package.chunks),
-        token_count=context_package.token_count,
-    ),
-    latency_ms=round(latency_ms, 2),
-)
+        result_count=len(results),
+        context=ContextResponse(
+            text=context_package.context_text,
+            chunks=[
+                ContextChunkResponse(
+                    chunk_id=str(context_chunk.chunk.chunk_id),
+                    document_id=str(context_chunk.chunk.document_id),
+                    score=context_chunk.score,
+                    rank=context_chunk.rank,
+                    token_count=context_chunk.token_count,
+                )
+                for context_chunk in context_package.chunks
+            ],
+            chunk_count=len(context_package.chunks),
+            token_count=context_package.token_count,
+        ),
+        latency_ms=round(latency_ms, 2),
+    )
