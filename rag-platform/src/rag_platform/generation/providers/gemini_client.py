@@ -1,4 +1,5 @@
 import os
+import logging
 
 from google import genai
 from google.genai import types
@@ -8,6 +9,8 @@ from rag_platform.domain.models import (
     GenerationPrompt,
     GenerationResult,
 )
+from rag_platform.generation.errors import GenerationError
+logger = logging.getLogger(__name__)
 
 """
 Gemini adapter
@@ -20,9 +23,6 @@ Responsibilities:
 
 """
 """Gemini provider adapter for RAG answer generation."""
-
-class GenerationError(Exception):
-    """Raised when LLM generation fails."""
 
 
 class GeminiModelClient:
@@ -70,9 +70,19 @@ class GeminiModelClient:
                 config=request_config,
             )
         except Exception as exc:
+            logger.exception("Gemini SDK call failed")
+
+            print(f"Underlying exception type: {type(exc).__name__}")
+            print(f"Underlying exception: {exc!r}")
+
             raise GenerationError(
-                "Gemini generation request failed."
+                f"Gemini generation failed: {type(exc).__name__}: {exc}"
             ) from exc
+    
+        # except Exception as exc:
+        #     raise GenerationError(
+        #         "Gemini generation request failed."
+        #     ) from exc
 
         answer = response.text
 
