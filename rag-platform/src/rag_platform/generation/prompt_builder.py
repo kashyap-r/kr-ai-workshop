@@ -7,7 +7,8 @@ Prompt Builder Responsibilities:
     - Accept ContextPackage.
     - Build system instructions.
     - Build the user prompt containing the query and assembled context.
-    - Include grounding instructions: answer using supplied context, don't invent facts, and acknowledge insufficient context.
+    - Include grounding instructions: answer using supplied context, don't invent facts,
+    and acknowledge insufficient context.
     - Return GenerationPrompt.
 """
 

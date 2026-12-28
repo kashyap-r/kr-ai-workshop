@@ -1,8 +1,8 @@
 from collections.abc import Sequence
 
 from rag_platform.context import ContextAssembler
-from rag_platform.domain.contracts import Reranker, Retriever
-from rag_platform.domain.models import ContextPackage, RetrievalResult
+from rag_platform.domain.contracts import Generator, Reranker, Retriever
+from rag_platform.domain.models import ContextPackage, GenerationResult, RetrievalResult
 from rag_platform.logging import configure_logging
 from rag_platform.query.hybrid import HybridQueryUnderstanding
 from rag_platform.query.models import (
@@ -27,6 +27,7 @@ class QueryService:
         reranker: Reranker,
         query_understanding: HybridQueryUnderstanding | None = None,
         context_assembler: ContextAssembler | None = None,
+        generator: Generator | None = None
     ) -> None:
         self._retriever = retriever
         self._reranker = reranker
@@ -36,6 +37,7 @@ class QueryService:
         self._context_assembler = (
             context_assembler or ContextAssembler()
         )
+        self._generator = generator
 
     def understand(
         self,
@@ -158,5 +160,30 @@ class QueryService:
                 ),
             },
         )
-
         return results, context_package
+
+    def query_with_generation(
+        self,
+        query: str,
+        top_k: int | None = None,
+    ) -> tuple[
+        Sequence[RetrievalResult],
+        ContextPackage,
+        GenerationResult,
+    ]:
+        """Execute retrieval, context assembly, and answer generation."""
+
+        if self._generator is None:
+            raise RuntimeError(
+                "Answer generation is not configured for this QueryService."
+            )
+
+        results, context_package = self.query_with_context(
+            query=query,
+            top_k=top_k or 5,
+        )
+
+        generation_result = self._generator.generate(
+            context=context_package,
+        )
+        return results, context_package, generation_result

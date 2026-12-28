@@ -24,6 +24,9 @@ src/rag_platform/domain/types.py
 src/rag_platform/embeddings/__init__.py
 src/rag_platform/embeddings/base.py
 src/rag_platform/embeddings/sentence_transformer.py
+src/rag_platform/generation/answer_generator.py
+src/rag_platform/generation/prompt_builder.py
+src/rag_platform/generation/providers/gemini_client.py
 src/rag_platform/indexing/__init__.py
 src/rag_platform/indexing/indexer.py
 src/rag_platform/indexing/manifest.py
