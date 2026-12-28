@@ -1,18 +1,3 @@
-"""
-The response contains
-- Query
-- Retrieval results
-- Assembled context
-- Context chunks and token count
-- Latency
-
-For M11, We'll extend it to include:
-- Generated answer
-- Provider and model information
-- Existing retrieval/context diagnostics
-
-"""
-
 from collections.abc import Awaitable, Callable
 from time import perf_counter
 from uuid import uuid4
@@ -20,6 +5,7 @@ from uuid import uuid4
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 from starlette.responses import Response
+import os
 
 from rag_platform.context import ContextAssembler
 from rag_platform.embeddings import SentenceTransformerEmbeddingModel
@@ -34,6 +20,24 @@ from rag_platform.retrieval import (
     RRFFusion,
 )
 from rag_platform.vector_store import ChromaVectorStore
+from rag_platform.domain.models import GenerationConfig
+from rag_platform.generation.answer_generator import AnswerGenerator
+from rag_platform.generation.prompt_builder import PromptBuilder
+from rag_platform.generation.providers.gemini_client import GeminiModelClient
+
+"""
+The response contains
+- Query
+- Retrieval results
+- Assembled context
+- Context chunks and token count
+- Latency
+
+For M11, We'll extend it to include:
+- Generated answer
+- Provider and model information
+- Existing retrieval/context diagnostics
+"""
 
 MODEL_NAME = "BAAI/bge-small-en-v1.5"
 VECTOR_STORE_ROOT = "data/processed/vector_store/ZCompanyLLC"
@@ -43,7 +47,6 @@ COLLECTION_NAME = "zcompany_hr_chunks"
 DEFAULT_TOP_K = 5
 MAX_TOP_K = 20
 
-
 # -------------------------------------------------------------------
 # Logging
 # -------------------------------------------------------------------
@@ -52,7 +55,6 @@ logger = configure_logging(
     logger_name=__name__,
     log_file="logs/api.log",
 )
-
 
 # -------------------------------------------------------------------
 # API models
@@ -65,7 +67,6 @@ class QueryRequest(BaseModel):
         ge=1,
         le=MAX_TOP_K,
     )
-
 
 class QueryResult(BaseModel):
     chunk_id: str
@@ -94,7 +95,9 @@ class QueryResponse(BaseModel):
     result_count: int
     context: ContextResponse
     latency_ms: float
-
+    # answer: str
+    # provider: str
+    # model: str
 
 # -------------------------------------------------------------------
 # Application services
@@ -124,26 +127,36 @@ def create_query_service() -> QueryService:
     )
     reranker = CrossEncoderReranker()
 
+    generation_config = GenerationConfig(
+    model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash"),
+    temperature=0.0,
+    max_output_tokens=1024,
+    )
+
+    prompt_builder = PromptBuilder()
+    model_client = GeminiModelClient()
+
+    answer_generator = AnswerGenerator(
+        prompt_builder=prompt_builder,
+        model_client=model_client,
+        config=generation_config,
+    )
+
     return QueryService(
         retriever,
         reranker=reranker,
         context_assembler=ContextAssembler(),
     )
 
-
 query_service = create_query_service()
-
 
 # -------------------------------------------------------------------
 # FastAPI application
 # -------------------------------------------------------------------
-
 app = FastAPI(
     title="RAG Platform Query API",
     version="0.1.0",
 )
-
-
 # -------------------------------------------------------------------
 # Request correlation and API observability
 # -------------------------------------------------------------------
@@ -203,7 +216,6 @@ async def request_logging_middleware(
 
     return response
 
-
 # -------------------------------------------------------------------
 # Health
 # -------------------------------------------------------------------
@@ -218,7 +230,6 @@ def health(request: Request) -> dict[str, str]:
     )
 
     return {"status": "ok"}
-
 
 # -------------------------------------------------------------------
 # Query
@@ -248,9 +259,16 @@ def query(
         #     payload.query,
         #     top_k=payload.top_k,
         # )
-        results, context_package = query_service.query_with_context(
-            payload.query,
-            top_k=payload.top_k,
+        # results, context_package = query_service.query_with_context(
+        #     payload.query,
+        #     top_k=payload.top_k,
+        # )
+
+        results, context_package, generation_result = (
+        query_service.query_with_generation(
+                query=request.query,
+                top_k=request.top_k,
+            )
         )
 
     except ValueError as exc:

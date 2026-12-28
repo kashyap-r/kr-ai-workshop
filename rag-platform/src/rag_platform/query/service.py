@@ -180,7 +180,7 @@ class QueryService:
 
         results, context_package = self.query_with_context(
             query=query,
-            top_k=top_k or 5,
+            top_k=5 if top_k is None else top_k,
         )
 
         generation_result = self._generator.generate(
