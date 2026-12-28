@@ -1,12 +1,9 @@
 import os
-
-from dotenv import load_dotenv
-
-load_dotenv()
 from collections.abc import Awaitable, Callable
 from time import perf_counter
 from uuid import uuid4
 
+from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 from starlette.responses import Response
@@ -15,11 +12,9 @@ from rag_platform.context import ContextAssembler
 from rag_platform.domain.models import GenerationConfig
 from rag_platform.embeddings import SentenceTransformerEmbeddingModel
 from rag_platform.generation.answer_generator import AnswerGenerator
+from rag_platform.generation.errors import GenerationError
 from rag_platform.generation.prompt_builder import PromptBuilder
-from rag_platform.generation.providers.gemini_client import (
-    GeminiModelClient,
-    GenerationError,
-)
+from rag_platform.generation.providers.openai_client import OpenAIModelClient
 from rag_platform.logging import configure_logging
 from rag_platform.query import QueryService
 from rag_platform.retrieval import (
@@ -31,6 +26,8 @@ from rag_platform.retrieval import (
     RRFFusion,
 )
 from rag_platform.vector_store import ChromaVectorStore
+
+load_dotenv()
 
 """
 The response contains
@@ -148,15 +145,15 @@ def create_query_service() -> QueryService:
     # M11: Generation configuration
     generation_config = GenerationConfig(
         model=os.getenv(
-            "GEMINI_MODEL",
-            "gemini-2.5-flash",
+            "OPENAI_MODEL",
+            "gpt-5.4-mini",
         ),
         temperature=0.0,
         max_output_tokens=1024,
     )
 
     prompt_builder = PromptBuilder()
-    model_client = GeminiModelClient()
+    model_client = OpenAIModelClient()
 
     answer_generator = AnswerGenerator(
         prompt_builder=prompt_builder,

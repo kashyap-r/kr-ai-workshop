@@ -117,7 +117,6 @@ api.query_service = FakeQueryService()
 
 client = TestClient(app)
 
-
 def test_health() -> None:
     response = client.get("/health")
 

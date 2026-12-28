@@ -9,3 +9,4 @@ data/processed/vector_store/*
 src/rag_platform.egg-info
 .pytest_cache
 .ruff_cache
+logs/test-results/
