@@ -34,15 +34,15 @@ from bs4 import BeautifulSoup
 USER_AGENT = "KDP-ScraperPOC/0.1 (+mailto:you@example.com)"
 log = logging.getLogger("scraper")
 
-
 # ---------------------------------------------------------------- URL helpers
 def normalize_url(url: str) -> str:
-    """Canonical form for dedup: drop fragment, lowercase scheme/host, 
+    """Canonical form for dedup: drop fragment, lowercase scheme/host,
     strip default ports and trailing slash."""
     url, _ = urldefrag(url)
     p = urlparse(url)
     netloc = p.hostname.lower() if p.hostname else ""
-    if p.port and not ((p.scheme == "http" and p.port == 80) or (p.scheme == "https" and p.port == 443)):
+    if p.port and not ((p.scheme == "http" and p.port == 80) or
+                       (p.scheme == "https" and p.port == 443)):
         netloc += f":{p.port}"
     path = p.path or "/"
     if path != "/" and path.endswith("/"):
@@ -75,7 +75,9 @@ class Store:
         row = self.db.execute(
             "SELECT etag, last_modified, content_hash, version FROM pages WHERE doc_id=?", (doc_id,)
         ).fetchone()
-        return dict(zip(("etag", "last_modified", "content_hash", "version"), row)) if row else None
+        return
+        dict(zip(("etag", "last_modified", "content_hash", "version"),
+                 row, strict=False))if row else None
 
     def latest_raw(self, doc_id: str) -> bytes | None:
         rec = self.get(doc_id)
@@ -88,7 +90,8 @@ class Store:
         self.db.execute("UPDATE pages SET fetched_at=? WHERE doc_id=?", (time.time(), doc_id))
         self.db.commit()
 
-    def save(self, doc_id: str, url: str, status: int, headers: httpx.Headers, html: bytes, record: dict) -> str:
+    def save(self, doc_id: str, url: str, status: int,
+             headers: httpx.Headers, html: bytes, record: dict) -> str:
         prev = self.get(doc_id)
         chash = record["content_hash"]
         if prev and prev["content_hash"] == chash:
@@ -101,7 +104,8 @@ class Store:
             f.write(json.dumps(record, ensure_ascii=False) + "\n")
         self.db.execute(
             "INSERT OR REPLACE INTO pages VALUES (?,?,?,?,?,?,?,?)",
-            (doc_id, url, status, headers.get("etag"), headers.get("last-modified"), chash, time.time(), version),
+            (doc_id, url, status, headers.get("etag"), headers.get("last-modified"),
+             chash, time.time(), version),
         )
         self.db.commit()
         return "changed" if prev else "new"
@@ -112,7 +116,8 @@ def extract(url: str, html: bytes) -> tuple[dict, list[str]]:
     soup = BeautifulSoup(html, "html.parser")
     canonical = soup.find("link", rel="canonical")
     canonical_href = canonical.get("href") if canonical else None
-    canonical_url = normalize_url(urljoin(url, canonical_href)) if isinstance(canonical_href, str) else url
+    canonical_url = normalize_url(
+        urljoin(url, canonical_href)) if isinstance(canonical_href, str) else url
 
     links = [
         urljoin(url, href)
@@ -194,7 +199,8 @@ class Crawler:
         await asyncio.sleep(max(0, slot - now))
 
     # -- fetching with retries + conditional GET
-    async def fetch(self, client: httpx.AsyncClient, url: str, prev: dict | None) -> httpx.Response | None:
+    async def fetch(self, client: httpx.AsyncClient,
+                    url: str, prev: dict | None) -> httpx.Response | None:
         headers = {}
         if prev:
             if prev.get("etag"):
@@ -239,7 +245,8 @@ class Crawler:
             finally:
                 self.queue.task_done()
 
-    async def process(self, client: httpx.AsyncClient, url: str, depth: int, max_depth: int) -> None:
+    async def process(self, client: httpx.AsyncClient, url: str,
+                      depth: int, max_depth: int) -> None:
         if not await self.allowed(client, url):
             self.stats["blocked"] += 1
             log.info("robots.txt blocks %s", url)
@@ -254,7 +261,9 @@ class Crawler:
             self.stats["not_modified"] += 1
             self.store.touch(sha256(url))
             log.info("304 not modified %s", url)
-            raw = self.store.latest_raw(sha256(url))  # page unchanged, but its children may have changed
+            # page unchanged, but its children may have changed
+            raw = self.store.latest_raw(sha256(url))
+
             if raw and depth < max_depth:
                 for link in extract(url, raw)[1]:
                     self.enqueue(link, depth + 1)
@@ -264,7 +273,8 @@ class Crawler:
             return
         record, links = extract(str(r.url), r.content)
         if record:
-            outcome = self.store.save(record["doc_id"], record["url"], r.status_code, r.headers, r.content, record)
+            outcome = self.store.save(record["doc_id"], record["url"],
+                                      r.status_code, r.headers, r.content, record)
             self.stats[outcome] += 1
             log.info("%-9s %s", outcome, url)
         if depth < max_depth:
@@ -277,7 +287,8 @@ class Crawler:
                                      timeout=15, limits=limits) as client:
             for s in self.seeds:
                 self.enqueue(s, 0)
-            workers = [asyncio.create_task(self.worker(client, max_depth)) for _ in range(self.concurrency)]
+            workers = [asyncio.create_task(self.worker(client, max_depth))
+                       for _ in range(self.concurrency)]
             await self.queue.join()
             for w in workers:
                 w.cancel()
@@ -285,7 +296,8 @@ class Crawler:
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--seed", action="append", required=True, help="start URL (repeatable)")
     ap.add_argument("--out", default="crawl_data")
     ap.add_argument("--max-pages", type=int, default=50)
@@ -299,7 +311,8 @@ def main() -> None:
                       concurrency=args.concurrency, delay=args.delay)
     t0 = time.time()
     stats = asyncio.run(crawler.run(args.max_depth))
-    print(json.dumps({"pages_fetched": crawler.fetched, "seconds": round(time.time() - t0, 2), **stats}, indent=2))
+    print(json.dumps({"pages_fetched": crawler.fetched, "seconds": round(time.time() - t0, 2),
+                    **stats}, indent=2))
 
 
 if __name__ == "__main__":

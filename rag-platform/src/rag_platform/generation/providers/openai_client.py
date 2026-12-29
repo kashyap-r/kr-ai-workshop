@@ -81,12 +81,10 @@ class OpenAIModelClient:
 
         prompt_tokens = usage.input_tokens if usage is not None else None
         completion_tokens = usage.output_tokens if usage is not None else None
-
         finish_reason = response.status
-        
-        incomplete_reason = None
-        if response.incomplete_details is not None:
-            incomplete_reason = response.incomplete_details.reason
+        # incomplete_reason = None
+        # if response.incomplete_details is not None:
+        #     incomplete_reason = response.incomplete_details.reason
 
         return GenerationResult(
             answer=answer.strip(),

@@ -49,7 +49,7 @@ def main() -> None:
         manifest_chunk_ids: set[str] = set()
         duplicate_manifest_chunk_ids: set[str] = set()
 
-        for document_id, state in manifest.documents.items():
+        for _document_id, state in manifest.documents.items():
             for chunk_id in state.chunk_ids:
                 if chunk_id in manifest_chunk_ids:
                     duplicate_manifest_chunk_ids.add(chunk_id)

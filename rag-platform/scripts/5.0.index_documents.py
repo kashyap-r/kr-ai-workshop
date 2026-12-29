@@ -31,7 +31,8 @@ LOGGER = configure_logging(
 def load_chunks() -> dict[str, list[DocumentChunk]]:
     documents: dict[str, list[DocumentChunk]] = {}
     files = sorted(CHUNKS_ROOT.rglob("*.jsonl"))
-    LOGGER.info("chunks_loading_started", extra={"files": len(files), "chunks_root": str(CHUNKS_ROOT)})
+    LOGGER.info("chunks_loading_started", extra={"files": len(files),
+                                                 "chunks_root": str(CHUNKS_ROOT)})
 
     for path in files:
         try:

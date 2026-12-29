@@ -112,7 +112,8 @@ def run_multi_term_test(retriever: BM25Retriever) -> None:
     print("PASS")
     print()
 
-"""negative retrieval to prove that BM25 doesn't manufacture a result when none of the query terms exist in the corpus."""
+"""negative retrieval to prove that BM25 doesn't manufacture a result when none of
+the query terms exist in the corpus."""
 def run_no_match_test(retriever: BM25Retriever) -> None:
     """Validate that BM25 returns no results for an unknown query."""
     query = "quantum blockchain spaceship"
