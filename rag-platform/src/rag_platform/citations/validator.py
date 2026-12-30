@@ -5,12 +5,13 @@ from rag_platform.citations.models import (
 from rag_platform.domain.models import ContextPackage
 
 """
-Note: the validator checks IDs against the chunks inside the exact 
+Note: the validator checks IDs against the chunks inside the exact
 ContextPackage passed to generation.
 
-A chunk retrieved earlier but dropped by context assembly is not a 
+A chunk retrieved earlier but dropped by context assembly is not a
 valid citation.
 """
+
 class CitationValidator:
     """Validate citations against the context supplied to generation."""
 

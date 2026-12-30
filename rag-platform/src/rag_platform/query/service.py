@@ -1,14 +1,14 @@
 from collections.abc import Sequence
 
-from rag_platform.context import ContextAssembler
-from rag_platform.domain.contracts import Generator, Reranker, Retriever
+from rag_platform.citations.models import CitationValidationResult
 from rag_platform.citations.parser import CitationParser
-from rag_platform.citations.validator import CitationValidator
 from rag_platform.citations.resolver import (
     CitationResolver,
     CitationSource,
 )
-from rag_platform.citations.models import CitationValidationResult
+from rag_platform.citations.validator import CitationValidator
+from rag_platform.context import ContextAssembler
+from rag_platform.domain.contracts import Generator, Reranker, Retriever
 from rag_platform.domain.models import ContextPackage, GenerationResult, RetrievalResult
 from rag_platform.logging import configure_logging
 from rag_platform.query.hybrid import HybridQueryUnderstanding

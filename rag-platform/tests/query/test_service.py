@@ -417,8 +417,8 @@ def test_query_with_generation_resolves_valid_citations() -> None:
             chunk_id="chunk-1",
             document_id="document-1",
             source_name="employee-handbook.md",
-            source_uri="[https://example.com/employee-handbook](https://example.com/employee-handbook)",
-            page=None,
+            source_uri="https://example.com/employee-handbook",
+            page=12,
             section="Remote Work Policy",
         ),
     )

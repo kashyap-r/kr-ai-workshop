@@ -5,6 +5,7 @@ from rag_platform.citations.models import (
     ParsedCitation,
 )
 
+
 class CitationParser:
     """Extract inline citation markers from generated answer text."""
 

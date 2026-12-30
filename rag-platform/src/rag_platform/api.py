@@ -8,8 +8,6 @@ from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 from starlette.responses import Response
 
-from rag_platform.citations.resolver import CitationSource
-from rag_platform.query.service import CitationGroundingError
 from rag_platform.context import ContextAssembler
 from rag_platform.domain.models import GenerationConfig
 from rag_platform.embeddings import SentenceTransformerEmbeddingModel
@@ -19,6 +17,7 @@ from rag_platform.generation.prompt_builder import PromptBuilder
 from rag_platform.generation.providers.openai_client import OpenAIModelClient
 from rag_platform.logging import configure_logging
 from rag_platform.query import QueryService
+from rag_platform.query.service import CitationGroundingError
 from rag_platform.retrieval import (
     BM25IndexStore,
     BM25Retriever,
@@ -101,6 +100,13 @@ class ContextResponse(BaseModel):
     chunk_count: int
     token_count: int
 
+class CitationSourceResponse(BaseModel):
+    chunk_id: str
+    document_id: str
+    source_name: str | None = None
+    source_uri: str | None = None
+    page: int | None = None
+    section: str | None = None
 
 class QueryResponse(BaseModel):
     query: str
@@ -112,14 +118,6 @@ class QueryResponse(BaseModel):
     context: ContextResponse
     latency_ms: float
     citations: list[CitationSourceResponse]
-
-class CitationSourceResponse(BaseModel):
-    chunk_id: str
-    document_id: str
-    source_name: str | None = None
-    source_uri: str | None = None
-    page: int | None = None
-    section: str | None = None
 
 # -------------------------------------------------------------------
 # Application services

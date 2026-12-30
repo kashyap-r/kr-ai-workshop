@@ -4,6 +4,7 @@ from urllib.parse import urlsplit
 from rag_platform.domain.models import ContextPackage
 from rag_platform.domain.types import ChunkID
 
+
 class CitationResolutionError(ValueError):
     """Raised when a citation ID cannot be resolved against generation context."""
 
@@ -51,9 +52,15 @@ def _safe_source_uri(value: object) -> str | None:
 
 
 def _optional_page(value: object) -> int | None:
-    # bool is an int subclass, but is not a meaningful page number.
-    if isinstance(value, int) and not isinstance(value, bool) and value > 0:
-        return value
+    if isinstance(value, int) and not isinstance(value, bool):
+        return value if value > 0 else None
+
+    if isinstance(value, str):
+        value = value.strip()
+        if value.isdigit():
+            page = int(value)
+            return page if page > 0 else None
+
     return None
 
 

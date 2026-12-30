@@ -2,6 +2,9 @@ from fastapi.testclient import TestClient
 
 import rag_platform.api as api
 from rag_platform.api import app
+from rag_platform.citations.resolver import CitationSource
+from rag_platform.citations.models import CitationValidationResult
+from rag_platform.query.service import CitationGroundingError
 from rag_platform.domain.models import (
     ChunkID,
     ContextChunk,
@@ -37,6 +40,12 @@ def make_result(
 
 
 class FakeQueryService:
+    citation_sources: tuple[CitationSource, ...] = ()
+
+    def __init__(self) -> None:
+        self.citation_sources: tuple[CitationSource, ...] = ()
+        self.raise_citation_error = False
+
     def query(
         self,
         query: str,
@@ -94,11 +103,12 @@ class FakeQueryService:
 
         return results, context_package
 
-    def query_with_generation(
-        self,
-        query: str,
-        top_k: int = 5,
-    ):
+    def query_with_generation( self, query: str, top_k: int = 5, ) -> tuple[
+                                                                    list[RetrievalResult],
+                                                                    ContextPackage,
+                                                                    GenerationResult,
+                                                                    tuple,
+                                                                ]:
         results, context_package = self.query_with_context(
             query=query,
             top_k=top_k,
@@ -110,7 +120,23 @@ class FakeQueryService:
             model="fake-model",
         )
 
-        return results, context_package, generation_result
+        if self.raise_citation_error:
+            raise CitationGroundingError(
+                CitationValidationResult(
+                    is_valid=False,
+                    cited_chunk_ids=("chunk-1",),
+                    unknown_chunk_ids=("unknown-chunk",),
+                    malformed_markers=(),
+                    errors=("Unknown citation chunk ID.",),
+                )
+            )
+
+        return (
+                results,
+                context_package,
+                generation_result,
+                self.citation_sources,
+            )
 
 
 api.query_service = FakeQueryService()
@@ -216,3 +242,65 @@ def test_query_api_returns_context() -> None:
     assert context_chunk["rank"] == 1
     assert context_chunk["score"] == 0.95
     assert context_chunk["token_count"] == 12
+
+def test_query_api_returns_resolved_citations() -> None:
+    fake_service = api.query_service
+    
+    assert isinstance(fake_service, FakeQueryService)
+
+    fake_service.citation_sources = (
+        CitationSource(
+            chunk_id="chunk-1",
+            document_id="doc-1",
+            source_name="employee-handbook.md",
+            source_uri="https://example.com/employee-handbook",
+            page=12,
+            section="Remote Work Policy",
+        ),
+    )
+
+    response = client.post(
+        "/query",
+        json={
+            "query": "What is the remote work policy?",
+            "top_k": 1,
+        },
+    )
+
+    assert response.status_code == 200
+
+    body = response.json()
+
+    assert body["citations"] == [
+        {
+            "chunk_id": "chunk-1",
+            "document_id": "doc-1",
+            "source_name": "employee-handbook.md",
+            "source_uri": "https://example.com/employee-handbook",
+            "page": 12,
+            "section": "Remote Work Policy",
+        }
+    ]
+
+    fake_service.citation_sources = ()
+
+def test_query_api_returns_502_for_citation_grounding_failure() -> None:
+    fake_service = api.query_service
+    assert isinstance(fake_service, FakeQueryService)
+
+    fake_service.raise_citation_error = True
+
+    response = client.post(
+        "/query",
+        json={
+            "query": "What is the remote work policy?",
+            "top_k": 1,
+        },
+    )
+
+    fake_service.raise_citation_error = False
+
+    assert response.status_code == 502
+    assert response.json() == {
+        "detail": "Generated answer failed citation validation."
+    }
