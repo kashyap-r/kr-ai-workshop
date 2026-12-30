@@ -8,6 +8,8 @@ from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 from starlette.responses import Response
 
+from rag_platform.citations.resolver import CitationSource
+from rag_platform.query.service import CitationGroundingError
 from rag_platform.context import ContextAssembler
 from rag_platform.domain.models import GenerationConfig
 from rag_platform.embeddings import SentenceTransformerEmbeddingModel
@@ -109,7 +111,15 @@ class QueryResponse(BaseModel):
     result_count: int
     context: ContextResponse
     latency_ms: float
+    citations: list[CitationSourceResponse]
 
+class CitationSourceResponse(BaseModel):
+    chunk_id: str
+    document_id: str
+    source_name: str | None = None
+    source_uri: str | None = None
+    page: int | None = None
+    section: str | None = None
 
 # -------------------------------------------------------------------
 # Application services
@@ -285,14 +295,39 @@ def query(
     start = perf_counter()
 
     try:
-        # M7 → M8 → M9 → M10 → M11
-        results, context_package, generation_result = (
+        # M7 → M8 → M9 → M10 → M11 → M12
+        results, context_package, generation_result, citation_sources = (
             query_service.query_with_generation(
                 query=payload.query,
                 top_k=payload.top_k,
             )
         )
 
+    # Handling citation validation failure
+    except CitationGroundingError as exc:
+        latency_ms = (perf_counter() - start) * 1000
+
+        logger.warning(
+            "citation_grounding_failed",
+            extra={
+                "request_id": request_id,
+                "error_count": len(exc.validation.errors),
+                "unknown_citation_count": len(
+                    exc.validation.unknown_chunk_ids
+                ),
+                "malformed_marker_count": len(
+                    exc.validation.malformed_markers
+                ),
+                "latency_ms": round(latency_ms, 2),
+            },
+        )
+
+        raise HTTPException(
+            status_code=502,
+            detail="Generated answer failed citation validation.",
+        ) from exc
+
+    # a generic error
     except ValueError as exc:
         latency_ms = (perf_counter() - start) * 1000
 
@@ -366,6 +401,7 @@ def query(
             "completion_tokens": generation_result.completion_tokens,
             "finish_reason": generation_result.finish_reason,
             "latency_ms": round(latency_ms, 2),
+            "citation_count": len(citation_sources),
         },
     )
 
@@ -402,4 +438,15 @@ def query(
             token_count=context_package.token_count,
         ),
         latency_ms=round(latency_ms, 2),
+        citations=[
+            CitationSourceResponse(
+                chunk_id=source.chunk_id,
+                document_id=source.document_id,
+                source_name=source.source_name,
+                source_uri=source.source_uri,
+                page=source.page,
+                section=source.section,
+            )
+            for source in citation_sources
+        ],
     )

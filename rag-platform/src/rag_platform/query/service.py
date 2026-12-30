@@ -2,6 +2,13 @@ from collections.abc import Sequence
 
 from rag_platform.context import ContextAssembler
 from rag_platform.domain.contracts import Generator, Reranker, Retriever
+from rag_platform.citations.parser import CitationParser
+from rag_platform.citations.validator import CitationValidator
+from rag_platform.citations.resolver import (
+    CitationResolver,
+    CitationSource,
+)
+from rag_platform.citations.models import CitationValidationResult
 from rag_platform.domain.models import ContextPackage, GenerationResult, RetrievalResult
 from rag_platform.logging import configure_logging
 from rag_platform.query.hybrid import HybridQueryUnderstanding
@@ -17,6 +24,17 @@ logger = configure_logging(
     log_file="logs/query_service.log",
 )
 
+class CitationGroundingError(RuntimeError):
+    """Raised when generated citations fail validation."""
+
+    def __init__(
+        self,
+        validation: CitationValidationResult,
+    ) -> None:
+        self.validation = validation
+        super().__init__(
+            "Generated answer failed citation validation."
+        )
 
 class QueryService:
     """Application service for query understanding, retrieval, reranking, and context assembly."""
@@ -27,7 +45,10 @@ class QueryService:
         reranker: Reranker,
         query_understanding: HybridQueryUnderstanding | None = None,
         context_assembler: ContextAssembler | None = None,
-        generator: Generator | None = None
+        generator: Generator | None = None,
+        citation_parser: CitationParser | None = None,
+        citation_validator: CitationValidator | None = None,
+        citation_resolver: CitationResolver | None = None,
     ) -> None:
         self._retriever = retriever
         self._reranker = reranker
@@ -38,6 +59,9 @@ class QueryService:
             context_assembler or ContextAssembler()
         )
         self._generator = generator
+        self._citation_parser = (citation_parser or CitationParser())
+        self._citation_validator = (citation_validator or CitationValidator())
+        self._citation_resolver = (citation_resolver or CitationResolver())
 
     def understand(
         self,
@@ -170,6 +194,7 @@ class QueryService:
         Sequence[RetrievalResult],
         ContextPackage,
         GenerationResult,
+        tuple[CitationSource, ...],
     ]:
         """Execute retrieval, context assembly, and answer generation."""
 
@@ -183,7 +208,47 @@ class QueryService:
             top_k=5 if top_k is None else top_k,
         )
 
-        generation_result = self._generator.generate(
-            context=context_package,
+        generation_result = self._generator.generate(context=context_package,)
+
+        # M12: Parse citation markers from generated answer.
+        parsed_citations = self._citation_parser.parse(generation_result.answer,)
+
+        # Validate citations against the exact context passed to generation.
+        validation = self._citation_validator.validate(parsed=parsed_citations,
+                                                       context=context_package,)
+
+        if not validation.is_valid:
+            logger.warning(
+                "citation_validation_failed",
+                extra={
+                    "error_count": len(validation.errors),
+                    "unknown_citation_count": len(
+                        validation.unknown_chunk_ids
+                    ),
+                    "malformed_marker_count": len(
+                        validation.malformed_markers
+                    ),
+                },
+            )
+
+            raise CitationGroundingError(validation)
+
+        # Resolve validated chunk IDs into trusted source metadata.
+        citation_sources = self._citation_resolver.resolve(
+            validation.cited_chunk_ids,
+            context_package,
         )
-        return results, context_package, generation_result
+
+        logger.info(
+            "citations_resolved",
+            extra={
+                "citation_count": len(citation_sources),
+            },
+        )
+
+        return (
+            results,
+            context_package,
+            generation_result,
+            citation_sources,
+        )

@@ -1,6 +1,11 @@
 from dataclasses import dataclass
+from urllib.parse import urlsplit
 
 from rag_platform.domain.models import ContextPackage
+from rag_platform.domain.types import ChunkID
+
+class CitationResolutionError(ValueError):
+    """Raised when a citation ID cannot be resolved against generation context."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -13,8 +18,47 @@ class CitationSource:
     section: str | None = None
 
 
+def _optional_text(value: object) -> str | None:
+    """Return clean text metadata, ignoring malformed values."""
+    if not isinstance(value, str):
+        return None
+    value = value.strip()
+    return value or None
+
+
+def _safe_source_uri(value: object) -> str | None:
+    """Expose only absolute HTTP(S) URLs, never local paths or other schemes."""
+    uri = _optional_text(value)
+    if uri is None:
+        return None
+
+    # Explicitly reject Windows drive paths and UNC paths before URL parsing.
+    if uri.startswith(("\\\\", "//")):
+        return None
+    if len(uri) >= 3 and uri[1] == ":" and uri[2] in ("\\", "/"):
+        return None
+
+    try:
+        parsed = urlsplit(uri)
+    except ValueError:
+        return None
+
+    if parsed.scheme.lower() not in {"http", "https"}:
+        return None
+    if not parsed.netloc or parsed.username or parsed.password:
+        return None
+    return uri
+
+
+def _optional_page(value: object) -> int | None:
+    # bool is an int subclass, but is not a meaningful page number.
+    if isinstance(value, int) and not isinstance(value, bool) and value > 0:
+        return value
+    return None
+
+
 class CitationResolver:
-    """Resolve valid chunk IDs to trusted context and source metadata."""
+    """Resolve validated chunk IDs to source metadata from generation context."""
 
     def resolve(
         self,
@@ -33,31 +77,26 @@ class CitationResolver:
             if chunk_id in seen:
                 continue
 
-            chunk = chunks_by_id.get(chunk_id)
-
+            chunk = chunks_by_id.get(ChunkID(chunk_id))
             if chunk is None:
-                continue
+                raise CitationResolutionError(
+                    f"Citation chunk ID is not present in generation context: {chunk_id}"
+                )
 
             metadata = chunk.metadata
-
-            source_uri = metadata.get("source_uri")
-
-            # Do not expose local absolute filesystem paths.
-            if source_uri and source_uri.startswith("/"):
-                source_uri = None
-
             resolved.append(
                 CitationSource(
-                    chunk_id=chunk.chunk_id,
-                    document_id=chunk.document_id,
-                    source_name=metadata.get("source_name")
-                    or metadata.get("file_name"),
-                    source_uri=source_uri,
-                    page=metadata.get("page"),
-                    section=metadata.get("section"),
+                    chunk_id=str(chunk.chunk_id),
+                    document_id=str(chunk.document_id),
+                    source_name=(
+                        _optional_text(metadata.get("source_name"))
+                        or _optional_text(metadata.get("file_name"))
+                    ),
+                    source_uri=_safe_source_uri(metadata.get("source_uri")),
+                    page=_optional_page(metadata.get("page")),
+                    section=_optional_text(metadata.get("section")),
                 )
             )
-
             seen.add(chunk_id)
 
         return tuple(resolved)

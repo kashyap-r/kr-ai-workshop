@@ -1,5 +1,9 @@
 from collections.abc import Sequence
+import pytest
 
+from rag_platform.citations.resolver import CitationSource
+from rag_platform.query.service import CitationGroundingError
+from rag_platform.domain.models import ContextChunk, GenerationResult
 from rag_platform.domain.models import (
     ContextPackage,
     DocumentChunk,
@@ -318,3 +322,155 @@ def test_query_with_context_returns_empty_context_for_empty_results() -> None:
     assert len(assembler.calls) == 1
     assert assembler.calls[0][0] == "unknown policy"
     assert list(assembler.calls[0][1]) == []
+
+class FakeGenerator:
+    def __init__(self, answer: str) -> None:
+        self.answer = answer
+        self.calls: list[ContextPackage] = []
+
+    def generate(
+        self,
+        *,
+        context: ContextPackage,
+    ) -> GenerationResult:
+        self.calls.append(context)
+
+        return GenerationResult(
+            answer=self.answer,
+            provider="test-provider",
+            model="test-model",
+        )
+
+
+def make_citation_context_package(
+    query: str = "work from home",
+) -> ContextPackage:
+    chunk = DocumentChunk(
+        chunk_id=ChunkID("chunk-1"),
+        document_id=DocumentID("document-1"),
+        document_version=1,
+        chunking_version="test-1",
+        text="Employees may work from home.",
+        metadata={
+            "source_name": "employee-handbook.md",
+            "source_uri": "https://example.com/employee-handbook",
+            "page": "12",
+            "section": "Remote Work Policy",
+        },
+        sequence_number=0,
+        start_offset=0,
+        end_offset=30,
+    )
+
+    context_chunk = ContextChunk(
+        chunk=chunk,
+        score=0.95,
+        rank=1,
+        token_count=10,
+    )
+
+    return ContextPackage(
+        query=query,
+        chunks=(context_chunk,),
+        context_text="[CIT:chunk-1] Employees may work from home.",
+        token_count=10,
+    )
+
+
+def make_generation_service(
+    answer: str,
+) -> tuple[QueryService, FakeGenerator]:
+    package = make_citation_context_package()
+    assembler = FakeContextAssembler(package)
+    generator = FakeGenerator(answer)
+
+    service = QueryService(
+        EmptyRetriever(),
+        reranker=FakeReranker([]),
+        context_assembler=assembler,  # type: ignore[arg-type]
+        generator=generator,  # type: ignore[arg-type]
+    )
+
+    return service, generator
+
+
+def test_query_with_generation_resolves_valid_citations() -> None:
+    service, generator = make_generation_service(
+        "Employees may work from home. [CIT:chunk-1]"
+    )
+
+    results, context, generation, citations = (
+        service.query_with_generation(
+            "work from home",
+            top_k=3,
+        )
+    )
+
+    assert results == []
+    assert context == generator.calls[0]
+    assert generation.answer == (
+        "Employees may work from home. [CIT:chunk-1]"
+    )
+
+    assert citations == (
+        CitationSource(
+            chunk_id="chunk-1",
+            document_id="document-1",
+            source_name="employee-handbook.md",
+            source_uri="[https://example.com/employee-handbook](https://example.com/employee-handbook)",
+            page=None,
+            section="Remote Work Policy",
+        ),
+    )
+
+
+def test_query_with_generation_rejects_unknown_citation() -> None:
+    service, _ = make_generation_service(
+        "Employees may work from home. [CIT:unknown-chunk]"
+    )
+
+    with pytest.raises(CitationGroundingError) as exc_info:
+        service.query_with_generation(
+            "work from home",
+            top_k=3,
+        )
+
+    validation = exc_info.value.validation
+
+    assert validation.is_valid is False
+    assert validation.unknown_chunk_ids == ("unknown-chunk",)
+
+
+def test_query_with_generation_rejects_malformed_citation() -> None:
+    service, _ = make_generation_service(
+        "Employees may work from home. [CIT:chunk 1]"
+    )
+
+    with pytest.raises(CitationGroundingError) as exc_info:
+        service.query_with_generation(
+            "work from home",
+            top_k=3,
+        )
+
+    validation = exc_info.value.validation
+
+    assert validation.is_valid is False
+    assert validation.malformed_markers == ("[CIT:chunk 1]",)
+
+
+def test_query_with_generation_rejects_answer_without_citations() -> None:
+    service, _ = make_generation_service(
+        "Employees may work from home."
+    )
+
+    with pytest.raises(CitationGroundingError) as exc_info:
+        service.query_with_generation(
+            "work from home",
+            top_k=3,
+        )
+
+    validation = exc_info.value.validation
+
+    assert validation.is_valid is False
+    assert validation.cited_chunk_ids == ()
+    assert "Answer contains no citation markers." in validation.errors
