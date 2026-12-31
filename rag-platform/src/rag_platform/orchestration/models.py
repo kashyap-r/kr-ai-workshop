@@ -49,6 +49,26 @@ class QueryExecutionOutcome[T]:
     result: T | None = None
     error: str | None = None
 
+    def __post_init__(self) -> None:
+        if self.status is QueryExecutionStatus.SUCCEEDED:
+            if self.result is None or self.error is not None:
+                raise ValueError(
+                    "A successful outcome requires a result "
+                    "and must not contain an error."
+                )
+
+        elif self.status is QueryExecutionStatus.FAILED:
+            if self.result is not None or not self.error:
+                raise ValueError(
+                    "A failed outcome must not contain a result "
+                    "and requires an error."
+                )
+
+        else:
+            raise ValueError(
+                "Only terminal outcomes are supported."
+            )
+
 @dataclass(frozen=True)
 class RAGCapabilityResult:
     """Normalized result produced by the RAG orchestration capability."""
@@ -57,15 +77,3 @@ class RAGCapabilityResult:
     context_package: ContextPackage
     generation_result: GenerationResult
     citation_sources: tuple[CitationSource, ...]
-
-
-def __post_init__(self) -> None:
-    if self.status is QueryExecutionStatus.SUCCEEDED:
-        if self.result is None or self.error is not None:
-            raise ValueError("...")
-    elif self.status is QueryExecutionStatus.FAILED:
-        if self.result is not None or self.error is None:
-            raise ValueError("...")
-    else:
-        raise ValueError("Only terminal outcomes are supported.")
-    

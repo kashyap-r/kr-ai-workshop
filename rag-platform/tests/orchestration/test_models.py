@@ -246,27 +246,33 @@ def test_rag_capability_result_is_immutable() -> None:
         )
 
 """1. Valid success outcome"""
-def test_query_execution_outcome_accepts_valid_success(
-    execution_context: QueryExecutionContext,
-    rag_result: RAGCapabilityResult,
-) -> None:
-    outcome = QueryExecutionOutcome[RAGCapabilityResult](
-        context=execution_context,
+def test_query_execution_outcome_accepts_valid_success() -> None:
+    context = QueryExecutionContext(
+        request_id="req-001",
+        execution_id="exec-001",
+    )
+
+    outcome = QueryExecutionOutcome[str](
+        context=context,
         status=QueryExecutionStatus.SUCCEEDED,
-        result=rag_result,
+        result="RAG response",
         error=None,
     )
 
     assert outcome.status is QueryExecutionStatus.SUCCEEDED
-    assert outcome.result is rag_result
+    assert outcome.result == "RAG response"
     assert outcome.error is None
 
+
 """Valid failure outcome"""
-def test_query_execution_outcome_accepts_valid_failure(
-    execution_context: QueryExecutionContext,
-) -> None:
-    outcome = QueryExecutionOutcome[RAGCapabilityResult](
-        context=execution_context,
+def test_query_execution_outcome_accepts_valid_failure() -> None:
+    context = QueryExecutionContext(
+        request_id="req-001",
+        execution_id="exec-001",
+    )
+
+    outcome = QueryExecutionOutcome[str](
+        context=context,
         status=QueryExecutionStatus.FAILED,
         result=None,
         error="RuntimeError: RAG execution failed",
@@ -277,77 +283,92 @@ def test_query_execution_outcome_accepts_valid_failure(
     assert outcome.error == "RuntimeError: RAG execution failed"
 
 """Invalid success: missing result"""
-def test_query_execution_outcome_rejects_success_without_result(
-    execution_context: QueryExecutionContext,
-) -> None:
+def test_query_execution_outcome_rejects_success_without_result() -> None:
+    context = QueryExecutionContext(
+        request_id="req-001",
+        execution_id="exec-001",
+    )
+
     with pytest.raises(ValueError):
-        QueryExecutionOutcome[RAGCapabilityResult](
-            context=execution_context,
+        QueryExecutionOutcome[str](
+            context=context,
             status=QueryExecutionStatus.SUCCEEDED,
             result=None,
             error=None,
         )
 
 """Invalid success: error present"""
-def test_query_execution_outcome_rejects_success_with_error(
-    execution_context: QueryExecutionContext,
-    rag_result: RAGCapabilityResult,
-) -> None:
+def test_query_execution_outcome_rejects_success_with_error() -> None:
+    context = QueryExecutionContext(
+        request_id="req-001",
+        execution_id="exec-001",
+    )
+
     with pytest.raises(ValueError):
-        QueryExecutionOutcome[RAGCapabilityResult](
-            context=execution_context,
+        QueryExecutionOutcome[str](
+            context=context,
             status=QueryExecutionStatus.SUCCEEDED,
-            result=rag_result,
+            result="RAG response",
             error="Unexpected error",
         )
 
 """Invalid failure: result present"""
-def test_query_execution_outcome_rejects_failure_with_result(
-    execution_context: QueryExecutionContext,
-    rag_result: RAGCapabilityResult,
-) -> None:
+def test_query_execution_outcome_rejects_failure_with_result() -> None:
+    context = QueryExecutionContext(
+        request_id="req-001",
+        execution_id="exec-001",
+    )
+
     with pytest.raises(ValueError):
-        QueryExecutionOutcome[RAGCapabilityResult](
-            context=execution_context,
+        QueryExecutionOutcome[str](
+            context=context,
             status=QueryExecutionStatus.FAILED,
-            result=rag_result,
+            result="RAG response",
             error="Execution failed",
         )
 
 """Invalid failure: missing error"""
-def test_query_execution_outcome_rejects_failure_without_error(
-    execution_context: QueryExecutionContext,
-) -> None:
+def test_query_execution_outcome_rejects_failure_without_error() -> None:
+    context = QueryExecutionContext(
+        request_id="req-001",
+        execution_id="exec-001",
+    )
+
     with pytest.raises(ValueError):
-        QueryExecutionOutcome[RAGCapabilityResult](
-            context=execution_context,
+        QueryExecutionOutcome[str](
+            context=context,
             status=QueryExecutionStatus.FAILED,
             result=None,
             error=None,
         )
 
 """Reject PENDING as a terminal outcome"""
-def test_query_execution_outcome_rejects_pending_status(
-    execution_context: QueryExecutionContext,
-    rag_result: RAGCapabilityResult,
-) -> None:
+def test_query_execution_outcome_rejects_pending_status() -> None:
+    context = QueryExecutionContext(
+        request_id="req-001",
+        execution_id="exec-001",
+    )
+
     with pytest.raises(ValueError):
-        QueryExecutionOutcome[RAGCapabilityResult](
-            context=execution_context,
+        QueryExecutionOutcome[str](
+            context=context,
             status=QueryExecutionStatus.PENDING,
-            result=rag_result,
+            result="RAG response",
             error=None,
         )
 
 """Reject RUNNING as a terminal outcome"""
-def test_query_execution_outcome_rejects_running_status(
-    execution_context: QueryExecutionContext,
-    rag_result: RAGCapabilityResult,
-) -> None:
+def test_query_execution_outcome_rejects_running_status() -> None:
+    context = QueryExecutionContext(
+        request_id="req-001",
+        execution_id="exec-001",
+    )
+
     with pytest.raises(ValueError):
-        QueryExecutionOutcome[RAGCapabilityResult](
-            context=execution_context,
+        QueryExecutionOutcome[str](
+            context=context,
             status=QueryExecutionStatus.RUNNING,
-            result=rag_result,
+            result="RAG response",
             error=None,
         )
+

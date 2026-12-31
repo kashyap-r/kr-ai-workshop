@@ -231,3 +231,95 @@ def test_execute_does_not_retry_failed_capability(
     )
 
     rag_adapter.execute.assert_called_once()
+
+"""Repeated executions preserve independent contexts and results (_post_init_)"""
+def test_execute_preserves_context_and_result_across_repeated_calls(
+    orchestrator: QueryOrchestrator,
+    rag_adapter: Mock,
+    execution_context: QueryExecutionContext,
+    rag_capability_result: RAGCapabilityResult,
+) -> None:
+    second_context = QueryExecutionContext(
+        request_id="req-002",
+        execution_id="exec-002",
+        tenant_id="tenant-002",
+        principal_id="user-002",
+    )
+
+    second_result = RAGCapabilityResult(
+        retrieval_results=(),
+        context_package=ContextPackage(
+            query="Explain parental leave",
+            chunks=(),
+            context_text="Parental leave context",
+            token_count=12,
+        ),
+        generation_result=GenerationResult(
+            answer="Employees are entitled to parental leave.",
+            provider="openai",
+            model="test-model",
+        ),
+        citation_sources=(),
+    )
+
+    rag_adapter.execute.side_effect = [
+        rag_capability_result,
+        second_result,
+    ]
+
+    first_outcome = orchestrator.execute(
+        context=execution_context,
+        query="What is the leave policy?",
+    )
+
+    second_outcome = orchestrator.execute(
+        context=second_context,
+        query="Explain parental leave",
+        top_k=10,
+    )
+
+    assert first_outcome.status is QueryExecutionStatus.SUCCEEDED
+    assert first_outcome.context is execution_context
+    assert first_outcome.result is rag_capability_result
+    assert first_outcome.error is None
+
+    assert second_outcome.status is QueryExecutionStatus.SUCCEEDED
+    assert second_outcome.context is second_context
+    assert second_outcome.result is second_result
+    assert second_outcome.error is None
+
+    assert rag_adapter.execute.call_count == 2
+
+"""Failure does not affect a subsequent execution"""
+
+def test_execute_succeeds_after_previous_execution_failed(
+    orchestrator: QueryOrchestrator,
+    rag_adapter: Mock,
+    execution_context: QueryExecutionContext,
+    rag_capability_result: RAGCapabilityResult,
+) -> None:
+    rag_adapter.execute.side_effect = [
+        RuntimeError("RAG pipeline failed"),
+        rag_capability_result,
+    ]
+
+    first_outcome = orchestrator.execute(
+        context=execution_context,
+        query="What is the leave policy?",
+    )
+
+    second_outcome = orchestrator.execute(
+        context=execution_context,
+        query="What is the leave policy?",
+    )
+
+    assert first_outcome.status is QueryExecutionStatus.FAILED
+    assert first_outcome.result is None
+    assert first_outcome.error == "RuntimeError: RAG pipeline failed"
+
+    assert second_outcome.status is QueryExecutionStatus.SUCCEEDED
+    assert second_outcome.result is rag_capability_result
+    assert second_outcome.error is None
+
+    assert rag_adapter.execute.call_count == 2
+
