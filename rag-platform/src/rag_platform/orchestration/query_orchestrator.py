@@ -1,6 +1,8 @@
+from rag_platform.orchestration.exceptions import QueryCapabilityError
 from rag_platform.orchestration.models import (
     QueryCapability,
     QueryExecutionContext,
+    QueryExecutionErrorCode,
     QueryExecutionOutcome,
     QueryExecutionPlan,
     QueryExecutionStatus,
@@ -49,12 +51,23 @@ class QueryOrchestrator:
                 context=context,
                 plan=plan,
             )
+
+        except QueryCapabilityError as exc:
+            return QueryExecutionOutcome(
+                context=context,
+                status=QueryExecutionStatus.FAILED,
+                result=None,
+                error=str(exc),
+                error_code=exc.error_code,
+            )
+
         except Exception as exc:
             return QueryExecutionOutcome(
                 context=context,
                 status=QueryExecutionStatus.FAILED,
                 result=None,
                 error=f"{type(exc).__name__}: {exc}",
+                error_code=QueryExecutionErrorCode.EXECUTION_FAILED,
             )
 
         return QueryExecutionOutcome(

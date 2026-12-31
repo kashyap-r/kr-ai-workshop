@@ -11,6 +11,10 @@ src/rag_platform.egg-info/entry_points.txt
 src/rag_platform.egg-info/requires.txt
 src/rag_platform.egg-info/top_level.txt
 src/rag_platform/chunking/recursive.py
+src/rag_platform/citations/models.py
+src/rag_platform/citations/parser.py
+src/rag_platform/citations/resolver.py
+src/rag_platform/citations/validator.py
 src/rag_platform/connectors/__init__.py
 src/rag_platform/connectors/filesystem.py
 src/rag_platform/context/__init__.py
@@ -25,6 +29,7 @@ src/rag_platform/embeddings/__init__.py
 src/rag_platform/embeddings/base.py
 src/rag_platform/embeddings/sentence_transformer.py
 src/rag_platform/generation/answer_generator.py
+src/rag_platform/generation/errors.py
 src/rag_platform/generation/prompt_builder.py
 src/rag_platform/generation/providers/gemini_client.py
 src/rag_platform/generation/providers/openai_client.py
@@ -33,6 +38,11 @@ src/rag_platform/indexing/indexer.py
 src/rag_platform/indexing/manifest.py
 src/rag_platform/logging/__init__.py
 src/rag_platform/logging/config.py
+src/rag_platform/orchestration/__init__.py
+src/rag_platform/orchestration/exceptions.py
+src/rag_platform/orchestration/models.py
+src/rag_platform/orchestration/query_orchestrator.py
+src/rag_platform/orchestration/rag_adapter.py
 src/rag_platform/parsers/__init__.py
 src/rag_platform/parsers/markdown.py
 src/rag_platform/parsers/pdf.py

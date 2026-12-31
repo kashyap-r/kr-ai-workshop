@@ -3,20 +3,27 @@ from unittest.mock import Mock, create_autospec
 
 import pytest
 
+from rag_platform.citations.models import CitationValidationResult
 from rag_platform.citations.resolver import CitationSource
 from rag_platform.domain.models import (
     ContextPackage,
     GenerationResult,
     RetrievalResult,
 )
+from rag_platform.generation.errors import GenerationError
+from rag_platform.orchestration.exceptions import QueryCapabilityError
 from rag_platform.orchestration.models import (
     QueryCapability,
     QueryExecutionContext,
+    QueryExecutionErrorCode,
     QueryExecutionPlan,
     RAGCapabilityResult,
 )
 from rag_platform.orchestration.rag_adapter import RAGCapabilityAdapter
-from rag_platform.query.service import QueryService
+from rag_platform.query.service import (
+    CitationGroundingError,
+    QueryService,
+)
 
 
 @pytest.fixture
@@ -164,3 +171,93 @@ def test_execute_propagates_query_service_exception(
 
     with pytest.raises(RuntimeError, match="RAG pipeline failed"):
         adapter.execute(execution_context, execution_plan)
+
+def test_adapter_does_not_translate_unexpected_exception(
+    adapter: RAGCapabilityAdapter,
+    query_service: Mock,
+    execution_context: QueryExecutionContext,
+    execution_plan: QueryExecutionPlan,
+) -> None:
+    original_exception = RuntimeError("Unexpected failure")
+
+    query_service.query_with_generation.side_effect = original_exception
+
+    with pytest.raises(RuntimeError) as exc_info:
+        adapter.execute(execution_context, execution_plan)
+
+    assert exc_info.value is original_exception
+
+"""CitationGroundingError translation"""
+def test_execute_translates_citation_grounding_error(
+    adapter: RAGCapabilityAdapter,
+    query_service: Mock,
+    execution_context: QueryExecutionContext,
+    execution_plan: QueryExecutionPlan,
+) -> None:
+    validation = CitationValidationResult(
+        is_valid=False,
+        cited_chunk_ids=(),
+        unknown_chunk_ids=("unknown-chunk",),
+        malformed_markers=(),
+        errors=("Unknown citation reference",),
+    )
+
+    original_exception = CitationGroundingError(validation)
+
+    query_service.query_with_generation.side_effect = original_exception
+
+    with pytest.raises(QueryCapabilityError) as exc_info:
+        adapter.execute(execution_context, execution_plan)
+
+    assert (
+        exc_info.value.error_code
+        == QueryExecutionErrorCode.CITATION_GROUNDING
+    )
+    assert str(exc_info.value) == str(original_exception)
+    assert exc_info.value.__cause__ is original_exception
+
+"""GenerationError translation"""
+def test_execute_translates_generation_error(
+    adapter: RAGCapabilityAdapter,
+    query_service: Mock,
+    execution_context: QueryExecutionContext,
+    execution_plan: QueryExecutionPlan,
+) -> None:
+    original_exception = GenerationError(
+        "LLM provider failed"
+    )
+
+    query_service.query_with_generation.side_effect = original_exception
+
+    with pytest.raises(QueryCapabilityError) as exc_info:
+        adapter.execute(execution_context, execution_plan)
+
+    assert (
+        exc_info.value.error_code
+        == QueryExecutionErrorCode.GENERATION
+    )
+    assert str(exc_info.value) == str(original_exception)
+    assert exc_info.value.__cause__ is original_exception
+
+"""ValueError translation"""
+def test_execute_translates_value_error(
+    adapter: RAGCapabilityAdapter,
+    query_service: Mock,
+    execution_context: QueryExecutionContext,
+    execution_plan: QueryExecutionPlan,
+) -> None:
+    original_exception = ValueError(
+        "top_k must be positive"
+    )
+
+    query_service.query_with_generation.side_effect = original_exception
+
+    with pytest.raises(QueryCapabilityError) as exc_info:
+        adapter.execute(execution_context, execution_plan)
+
+    assert (
+        exc_info.value.error_code
+        == QueryExecutionErrorCode.INVALID_QUERY
+    )
+    assert str(exc_info.value) == str(original_exception)
+    assert exc_info.value.__cause__ is original_exception

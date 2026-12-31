@@ -1,19 +1,23 @@
+from typing import cast
+
 from fastapi.testclient import TestClient
 
 import rag_platform.api as api
 from rag_platform.api import app
-from rag_platform.citations.resolver import CitationSource
 from rag_platform.citations.models import CitationValidationResult
-from rag_platform.query.service import CitationGroundingError
+from rag_platform.citations.resolver import CitationSource
 from rag_platform.domain.models import (
-    ChunkID,
     ContextChunk,
     ContextPackage,
     DocumentChunk,
-    DocumentID,
     GenerationResult,
     RetrievalResult,
 )
+from rag_platform.domain.types import ChunkID, DocumentID
+from rag_platform.generation.errors import GenerationError
+from rag_platform.orchestration.query_orchestrator import QueryOrchestrator
+from rag_platform.orchestration.rag_adapter import RAGCapabilityAdapter
+from rag_platform.query.service import CitationGroundingError, QueryService
 
 
 def make_result(
@@ -45,6 +49,7 @@ class FakeQueryService:
     def __init__(self) -> None:
         self.citation_sources: tuple[CitationSource, ...] = ()
         self.raise_citation_error = False
+        self.failure: Exception | None = None
 
     def query(
         self,
@@ -103,12 +108,19 @@ class FakeQueryService:
 
         return results, context_package
 
-    def query_with_generation( self, query: str, top_k: int = 5, ) -> tuple[
-                                                                    list[RetrievalResult],
-                                                                    ContextPackage,
-                                                                    GenerationResult,
-                                                                    tuple,
-                                                                ]:
+    def query_with_generation(
+        self,
+        query: str,
+        top_k: int = 5,
+    ) -> tuple[
+        list[RetrievalResult],
+        ContextPackage,
+        GenerationResult,
+        tuple[CitationSource, ...],
+    ]:
+        if self.failure is not None:
+            raise self.failure
+
         results, context_package = self.query_with_context(
             query=query,
             top_k=top_k,
@@ -139,7 +151,20 @@ class FakeQueryService:
             )
 
 
-api.query_service = FakeQueryService()
+fake_query_service = FakeQueryService()
+
+api.query_service = cast(
+    QueryService,
+    fake_query_service,
+)
+
+api.rag_adapter = RAGCapabilityAdapter(
+    query_service=cast(QueryService, fake_query_service),
+)
+
+api.query_orchestrator = QueryOrchestrator(
+    rag_adapter=api.rag_adapter,
+)
 
 client = TestClient(app)
 
@@ -245,7 +270,7 @@ def test_query_api_returns_context() -> None:
 
 def test_query_api_returns_resolved_citations() -> None:
     fake_service = api.query_service
-    
+
     assert isinstance(fake_service, FakeQueryService)
 
     fake_service.citation_sources = (
@@ -303,4 +328,88 @@ def test_query_api_returns_502_for_citation_grounding_failure() -> None:
     assert response.status_code == 502
     assert response.json() == {
         "detail": "Generated answer failed citation validation."
+    }
+
+def test_query_preserves_request_id() -> None:
+    request_id = "test-request-123"
+
+    response = client.post(
+        "/query",
+        headers={"X-Request-ID": request_id},
+        json={
+            "query": "What is the remote work policy?",
+            "top_k": 1,
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.headers["X-Request-ID"] == request_id
+
+"""Generation failure returns HTTP 502"""
+def test_query_api_returns_502_for_generation_failure() -> None:
+    fake_service = api.query_service
+    assert isinstance(fake_service, FakeQueryService)
+
+    fake_service.failure = GenerationError("LLM provider unavailable")
+
+    try:
+        response = client.post(
+            "/query",
+            json={
+                "query": "What is the remote work policy?",
+                "top_k": 1,
+            },
+        )
+    finally:
+        fake_service.failure = None
+
+    assert response.status_code == 502
+    assert response.json() == {
+        "detail": "Answer generation failed."
+    }
+
+"""Invalid query returns HTTP 400"""
+def test_query_api_returns_400_for_invalid_query() -> None:
+    fake_service = api.query_service
+    assert isinstance(fake_service, FakeQueryService)
+
+    fake_service.failure = ValueError("Invalid query input")
+
+    try:
+        response = client.post(
+            "/query",
+            json={
+                "query": "What is the remote work policy?",
+                "top_k": 1,
+            },
+        )
+    finally:
+        fake_service.failure = None
+
+    assert response.status_code == 400
+    assert response.json() == {
+        "detail": "Invalid query input"
+    }
+
+"""Unexpected failure returns HTTP 503"""
+def test_query_api_returns_503_for_unexpected_failure() -> None:
+    fake_service = api.query_service
+    assert isinstance(fake_service, FakeQueryService)
+
+    fake_service.failure = RuntimeError("Unexpected RAG failure")
+
+    try:
+        response = client.post(
+            "/query",
+            json={
+                "query": "What is the remote work policy?",
+                "top_k": 1,
+            },
+        )
+    finally:
+        fake_service.failure = None
+
+    assert response.status_code == 503
+    assert response.json() == {
+        "detail": "Query service unavailable."
     }

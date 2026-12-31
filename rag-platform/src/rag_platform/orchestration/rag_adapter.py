@@ -1,9 +1,15 @@
+from rag_platform.generation.errors import GenerationError
+from rag_platform.orchestration.exceptions import QueryCapabilityError
 from rag_platform.orchestration.models import (
     QueryExecutionContext,
+    QueryExecutionErrorCode,
     QueryExecutionPlan,
     RAGCapabilityResult,
 )
-from rag_platform.query.service import QueryService
+from rag_platform.query.service import (
+    CitationGroundingError,
+    QueryService,
+)
 
 
 class RAGCapabilityAdapter:
@@ -19,12 +25,34 @@ class RAGCapabilityAdapter:
     ) -> RAGCapabilityResult:
         """Execute the RAG capability and return a typed result."""
 
-        retrieval_results, context_package, generation_result, citation_sources = (
-            self._query_service.query_with_generation(
+        try:
+            (
+                retrieval_results,
+                context_package,
+                generation_result,
+                citation_sources,
+            ) = self._query_service.query_with_generation(
                 query=plan.query,
                 top_k=plan.top_k,
             )
-        )
+
+        except CitationGroundingError as exc:
+            raise QueryCapabilityError(
+                error_code=QueryExecutionErrorCode.CITATION_GROUNDING,
+                message=str(exc),
+            ) from exc
+
+        except GenerationError as exc:
+            raise QueryCapabilityError(
+                error_code=QueryExecutionErrorCode.GENERATION,
+                message=str(exc),
+            ) from exc
+
+        except ValueError as exc:
+            raise QueryCapabilityError(
+                error_code=QueryExecutionErrorCode.INVALID_QUERY,
+                message=str(exc),
+            ) from exc
 
         return RAGCapabilityResult(
             retrieval_results=retrieval_results,

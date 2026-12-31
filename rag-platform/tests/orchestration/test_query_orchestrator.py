@@ -7,9 +7,11 @@ from rag_platform.domain.models import (
     ContextPackage,
     GenerationResult,
 )
+from rag_platform.orchestration.exceptions import QueryCapabilityError
 from rag_platform.orchestration.models import (
     QueryCapability,
     QueryExecutionContext,
+    QueryExecutionErrorCode,
     QueryExecutionOutcome,
     QueryExecutionPlan,
     QueryExecutionStatus,
@@ -193,6 +195,8 @@ def test_execute_returns_failed_outcome_on_adapter_exception(
     assert outcome.result is None
     assert outcome.error == "RuntimeError: RAG pipeline failed"
     assert outcome.context is execution_context
+    assert outcome.error_code == QueryExecutionErrorCode.EXECUTION_FAILED
+
 
 """Test 2 — Failure outcome retains execution context"""
 def test_execute_preserves_context_on_failure(
@@ -214,6 +218,7 @@ def test_execute_preserves_context_on_failure(
     assert outcome.context.tenant_id == "tenant-001"
     assert outcome.context.principal_id == "user-001"
     assert outcome.status is QueryExecutionStatus.FAILED
+    assert outcome.error_code == QueryExecutionErrorCode.EXECUTION_FAILED
 
 """Test 3 — Adapter invoked only once on failure"""
 def test_execute_does_not_retry_failed_capability(
@@ -322,4 +327,75 @@ def test_execute_succeeds_after_previous_execution_failed(
     assert second_outcome.error is None
 
     assert rag_adapter.execute.call_count == 2
+    assert first_outcome.error_code == QueryExecutionErrorCode.EXECUTION_FAILED
 
+"""Citation grounding error"""
+def test_execute_preserves_citation_grounding_error_code(
+    orchestrator: QueryOrchestrator,
+    rag_adapter: Mock,
+    execution_context: QueryExecutionContext,
+) -> None:
+    rag_adapter.execute.side_effect = QueryCapabilityError(
+        error_code=QueryExecutionErrorCode.CITATION_GROUNDING,
+        message="Generated answer failed citation validation.",
+    )
+
+    outcome = orchestrator.execute(
+        context=execution_context,
+        query="What is the leave policy?",
+    )
+
+    assert outcome.status is QueryExecutionStatus.FAILED
+    assert outcome.result is None
+    assert outcome.error == (
+        "Generated answer failed citation validation."
+    )
+    assert (
+        outcome.error_code
+        == QueryExecutionErrorCode.CITATION_GROUNDING
+    )
+    assert outcome.context is execution_context
+
+"""Generation error"""
+def test_execute_preserves_generation_error_code(
+    orchestrator: QueryOrchestrator,
+    rag_adapter: Mock,
+    execution_context: QueryExecutionContext,
+) -> None:
+    rag_adapter.execute.side_effect = QueryCapabilityError(
+        error_code=QueryExecutionErrorCode.GENERATION,
+        message="LLM provider failed.",
+    )
+
+    outcome = orchestrator.execute(
+        context=execution_context,
+        query="What is the leave policy?",
+    )
+
+    assert outcome.status is QueryExecutionStatus.FAILED
+    assert outcome.result is None
+    assert outcome.error == "LLM provider failed."
+    assert outcome.error_code == QueryExecutionErrorCode.GENERATION
+    assert outcome.context is execution_context
+
+"""Invalid query error"""
+def test_execute_preserves_invalid_query_error_code(
+    orchestrator: QueryOrchestrator,
+    rag_adapter: Mock,
+    execution_context: QueryExecutionContext,
+) -> None:
+    rag_adapter.execute.side_effect = QueryCapabilityError(
+        error_code=QueryExecutionErrorCode.INVALID_QUERY,
+        message="top_k must be positive.",
+    )
+
+    outcome = orchestrator.execute(
+        context=execution_context,
+        query="What is the leave policy?",
+    )
+
+    assert outcome.status is QueryExecutionStatus.FAILED
+    assert outcome.result is None
+    assert outcome.error == "top_k must be positive."
+    assert outcome.error_code == QueryExecutionErrorCode.INVALID_QUERY
+    assert outcome.context is execution_context

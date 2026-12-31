@@ -10,13 +10,21 @@ from rag_platform.domain.models import (
 from rag_platform.orchestration.models import (
     QueryCapability,
     QueryExecutionContext,
+    QueryExecutionErrorCode,
     QueryExecutionOutcome,
     QueryExecutionPlan,
     QueryExecutionStatus,
     RAGCapabilityResult,
 )
-from rag_platform.orchestration.models import RAGCapabilityResult
 
+
+def _make_context() -> QueryExecutionContext:
+    return QueryExecutionContext(
+        request_id="req-test-001",
+        execution_id="exec-test-001",
+        tenant_id="tenant-test",
+        principal_id="user-test",
+    )
 
 def test_execution_status_values() -> None:
     assert QueryExecutionStatus.PENDING.value == "pending"
@@ -122,6 +130,7 @@ def test_execution_outcome_failure() -> None:
         context=context,
         status=QueryExecutionStatus.FAILED,
         error="Capability execution failed",
+        error_code=QueryExecutionErrorCode.EXECUTION_FAILED,
     )
 
     assert outcome.context == context
@@ -276,6 +285,7 @@ def test_query_execution_outcome_accepts_valid_failure() -> None:
         status=QueryExecutionStatus.FAILED,
         result=None,
         error="RuntimeError: RAG execution failed",
+        error_code=QueryExecutionErrorCode.GENERATION,
     )
 
     assert outcome.status is QueryExecutionStatus.FAILED
@@ -371,4 +381,107 @@ def test_query_execution_outcome_rejects_running_status() -> None:
             result="RAG response",
             error=None,
         )
+"""Valid failed outcome"""
+
+def test_failed_outcome_accepts_error_and_error_code() -> None:
+    context = _make_context()
+    outcome = QueryExecutionOutcome[str](
+        context=context,
+        status=QueryExecutionStatus.FAILED,
+        error="GenerationError: model unavailable",
+        error_code=QueryExecutionErrorCode.GENERATION,
+    )
+
+    assert outcome.status == QueryExecutionStatus.FAILED
+    assert outcome.result is None
+    assert outcome.error == "GenerationError: model unavailable"
+    assert outcome.error_code == QueryExecutionErrorCode.GENERATION
+
+"""Failed outcome missing error code"""
+
+def test_failed_outcome_requires_error_code() -> None:
+    context = _make_context()
+
+    with pytest.raises(
+        ValueError,
+        match="FAILED outcome must contain an error code",
+    ):
+        QueryExecutionOutcome[str](
+            context=context,
+            status=QueryExecutionStatus.FAILED,
+            error="GenerationError: model unavailable",
+        )
+
+"""Failed outcome missing error message"""
+@pytest.mark.parametrize("error", [None, "", "   "])
+def test_failed_outcome_requires_non_empty_error(error: str | None) -> None:
+    context = _make_context()
+
+    with pytest.raises(
+        ValueError,
+        match="FAILED outcome must contain a non-empty error",
+    ):
+        QueryExecutionOutcome[str](
+            context=context,
+            status=QueryExecutionStatus.FAILED,
+            error=error,
+            error_code=QueryExecutionErrorCode.GENERATION,
+        )
+
+"""Failed outcome cannot contain result"""
+def test_failed_outcome_rejects_result() -> None:
+    context = _make_context()
+
+    with pytest.raises(
+        ValueError,
+        match="FAILED outcome must not contain a result",
+    ):
+        QueryExecutionOutcome[str](
+            context=context,
+            status=QueryExecutionStatus.FAILED,
+            result="unexpected result",
+            error="Execution failed",
+            error_code=QueryExecutionErrorCode.EXECUTION_FAILED,
+        )
+
+"""Successful outcome cannot contain error code"""
+def test_succeeded_outcome_rejects_error_code() -> None:
+    context = _make_context()
+
+    with pytest.raises(
+        ValueError,
+        match="SUCCEEDED outcome must not contain an error code",
+    ):
+        QueryExecutionOutcome[str](
+            context=context,
+            status=QueryExecutionStatus.SUCCEEDED,
+            result="answer",
+            error_code=QueryExecutionErrorCode.GENERATION,
+        )
+
+"""Successful outcome cannot contain error message"""
+def test_succeeded_outcome_rejects_error() -> None:
+    context = _make_context()
+
+    with pytest.raises(
+        ValueError,
+        match="SUCCEEDED outcome must not contain an error",
+    ):
+        QueryExecutionOutcome[str](
+            context=context,
+            status=QueryExecutionStatus.SUCCEEDED,
+            result="answer",
+            error="Unexpected error",
+        )
+
+"""enum values remain stable"""
+def test_query_execution_error_code_values() -> None:
+    assert QueryExecutionErrorCode.CITATION_GROUNDING.value == (
+        "citation_grounding"
+    )
+    assert QueryExecutionErrorCode.GENERATION.value == "generation"
+    assert QueryExecutionErrorCode.INVALID_QUERY.value == "invalid_query"
+    assert QueryExecutionErrorCode.EXECUTION_FAILED.value == (
+        "execution_failed"
+    )
 

@@ -9,7 +9,10 @@ from rag_platform.domain.models import (
     RetrievalResult,
 )
 
+"""
+Change #1: Added error_code: QueryExecutionErrorCode | None = None
 
+"""
 class QueryExecutionStatus(StrEnum):
     """Lifecycle state of a query orchestration execution."""
 
@@ -48,25 +51,41 @@ class QueryExecutionOutcome[T]:
     status: QueryExecutionStatus
     result: T | None = None
     error: str | None = None
+    error_code: QueryExecutionErrorCode | None = None
 
     def __post_init__(self) -> None:
-        if self.status is QueryExecutionStatus.SUCCEEDED:
-            if self.result is None or self.error is not None:
+        if self.status == QueryExecutionStatus.SUCCEEDED:
+            if self.result is None:
                 raise ValueError(
-                    "A successful outcome requires a result "
-                    "and must not contain an error."
+                    "SUCCEEDED outcome must contain a result."
+                )
+            if self.error is not None:
+                raise ValueError(
+                    "SUCCEEDED outcome must not contain an error."
+                )
+            if self.error_code is not None:
+                raise ValueError(
+                    "SUCCEEDED outcome must not contain an error code."
                 )
 
-        elif self.status is QueryExecutionStatus.FAILED:
-            if self.result is not None or not self.error:
+        elif self.status == QueryExecutionStatus.FAILED:
+            if self.result is not None:
                 raise ValueError(
-                    "A failed outcome must not contain a result "
-                    "and requires an error."
+                    "FAILED outcome must not contain a result."
+                )
+            if self.error is None or not self.error.strip():
+                raise ValueError(
+                    "FAILED outcome must contain a non-empty error."
+                )
+            if self.error_code is None:
+                raise ValueError(
+                    "FAILED outcome must contain an error code."
                 )
 
         else:
             raise ValueError(
-                "Only terminal outcomes are supported."
+                "QueryExecutionOutcome must represent a terminal status "
+                "(SUCCEEDED or FAILED)."
             )
 
 @dataclass(frozen=True)
@@ -77,3 +96,9 @@ class RAGCapabilityResult:
     context_package: ContextPackage
     generation_result: GenerationResult
     citation_sources: tuple[CitationSource, ...]
+
+class QueryExecutionErrorCode(StrEnum):
+    CITATION_GROUNDING = "citation_grounding"
+    GENERATION = "generation"
+    INVALID_QUERY = "invalid_query"
+    EXECUTION_FAILED = "execution_failed"
