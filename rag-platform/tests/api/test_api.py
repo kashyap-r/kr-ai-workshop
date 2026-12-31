@@ -1,3 +1,4 @@
+import logging
 from typing import cast
 
 from fastapi.testclient import TestClient
@@ -19,6 +20,14 @@ from rag_platform.orchestration.query_orchestrator import QueryOrchestrator
 from rag_platform.orchestration.rag_adapter import RAGCapabilityAdapter
 from rag_platform.query.service import CitationGroundingError, QueryService
 
+
+class LogCaptureHandler(logging.Handler):
+    def __init__(self) -> None:
+        super().__init__()
+        self.records: list[logging.LogRecord] = []
+
+    def emit(self, record: logging.LogRecord) -> None:
+        self.records.append(record)
 
 def make_result(
     chunk_id: str = "chunk-1",
@@ -413,3 +422,102 @@ def test_query_api_returns_503_for_unexpected_failure() -> None:
     assert response.json() == {
         "detail": "Query service unavailable."
     }
+
+"""Test A - Citation diagnostics are logged but not exposed"""
+def test_query_logs_citation_diagnostics_without_exposing_them() -> None:
+    fake_service = api.query_service
+    assert isinstance(fake_service, FakeQueryService)
+
+    request_id = "diagnostics-request-001"
+
+    validation = CitationValidationResult(
+        is_valid=False,
+        cited_chunk_ids=("chunk-1",),
+        unknown_chunk_ids=("unknown-chunk-1",),
+        malformed_markers=("[bad-marker]",),
+        errors=(
+            "Unknown citation",
+            "Malformed citation",
+        ),
+    )
+
+    handler = LogCaptureHandler()
+    api.logger.addHandler(handler)
+
+    fake_service.failure = CitationGroundingError(validation)
+
+    try:
+        response = client.post(
+            "/query",
+            headers={"X-Request-ID": request_id},
+            json={
+                "query": "What is the remote work policy?",
+                "top_k": 1,
+            },
+        )
+    finally:
+        fake_service.failure = None
+        api.logger.removeHandler(handler)
+
+    assert response.status_code == 502
+    assert response.json() == {
+        "detail": "Generated answer failed citation validation."
+    }
+
+    assert "diagnostics" not in response.json()
+    assert "error_count" not in response.json()
+
+    failure_records = [
+        record
+        for record in handler.records
+        if record.getMessage() == "query_execution_failed"
+    ]
+
+    assert len(failure_records) == 1
+
+    record = failure_records[0]
+
+    assert getattr(record, "request_id", None) == request_id
+    assert getattr(record, "execution_id", None)
+    assert getattr(record, "error_code", None) == "citation_grounding"
+
+    assert getattr(record, "diagnostics", None) == {
+        "error_count": 2,
+        "unknown_citation_count": 1,
+        "malformed_marker_count": 1,
+    }
+
+"""Test B — Successful execution logs correlation IDs"""
+
+def test_query_completed_log_contains_correlation_ids() -> None:
+    request_id = "success-request-001"
+
+    handler = LogCaptureHandler()
+    api.logger.addHandler(handler)
+
+    try:
+        response = client.post(
+            "/query",
+            headers={"X-Request-ID": request_id},
+            json={
+                "query": "What is the remote work policy?",
+                "top_k": 1,
+            },
+        )
+    finally:
+        api.logger.removeHandler(handler)
+
+    assert response.status_code == 200
+
+    completion_records = [
+        record
+        for record in handler.records
+        if record.getMessage() == "query_completed"
+    ]
+
+    assert len(completion_records) == 1
+
+    record = completion_records[0]
+
+    assert getattr(record, "request_id", None) == request_id
+    assert getattr(record, "execution_id", None)

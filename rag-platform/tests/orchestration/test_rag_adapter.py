@@ -261,3 +261,31 @@ def test_execute_translates_value_error(
     )
     assert str(exc_info.value) == str(original_exception)
     assert exc_info.value.__cause__ is original_exception
+
+
+def test_citation_grounding_error_preserves_validation_diagnostics(
+    adapter: RAGCapabilityAdapter,
+    query_service: Mock,
+    execution_context: QueryExecutionContext,
+    execution_plan: QueryExecutionPlan,
+) -> None:
+    validation = CitationValidationResult(
+        is_valid=False,
+        cited_chunk_ids=(),
+        unknown_chunk_ids=("unknown-chunk-1",),
+        malformed_markers=("[bad-marker]",),
+        errors=("Unknown citation", "Malformed citation"),
+    )
+    query_service.query_with_generation.side_effect = (
+        CitationGroundingError(validation)
+    )
+
+    with pytest.raises(QueryCapabilityError) as exc_info:
+        adapter.execute(execution_context, execution_plan)
+
+    assert exc_info.value.error_code == QueryExecutionErrorCode.CITATION_GROUNDING
+    assert exc_info.value.diagnostics == {
+        "error_count": 2,
+        "unknown_citation_count": 1,
+        "malformed_marker_count": 1,
+    }

@@ -294,23 +294,24 @@ def query(
 
     request_id = request.state.request_id
 
-    logger.info(
-        "query_started",
-        extra={
-            "request_id": request_id,
-            "top_k": payload.top_k,
-            "query_length": len(payload.query),
-        },
-    )
-
-    start = perf_counter()
-
     execution_context = QueryExecutionContext(
         request_id=request_id,
         execution_id=str(uuid4()),
         tenant_id=None,
         principal_id=None,
     )
+
+    logger.info(
+        "query_started",
+        extra={
+            "request_id": request_id,
+            "execution_id": execution_context.execution_id,
+            "top_k": payload.top_k,
+            "query_length": len(payload.query),
+        },
+    )
+
+    start = perf_counter()
 
     outcome = query_orchestrator.execute(
         context=execution_context,
@@ -323,15 +324,25 @@ def query(
 
         error_code = outcome.error_code
 
-        logger.warning(
+        # logger.warning(
+        #     "query_execution_failed",
+        #     extra={
+        #         "request_id": request_id,
+        #         "execution_id": execution_context.execution_id,
+        #         "error_code": (
+        #             error_code.value if error_code else None
+        #         ),
+        #         "latency_ms": round(latency_ms, 2),
+        #     },
+        # )
+
+        logger.error(
             "query_execution_failed",
             extra={
                 "request_id": request_id,
                 "execution_id": execution_context.execution_id,
-                "error_code": (
-                    error_code.value if error_code else None
-                ),
-                "latency_ms": round(latency_ms, 2),
+                "error_code": outcome.error_code.value if outcome.error_code else None,
+                "diagnostics": dict(outcome.diagnostics),
             },
         )
 

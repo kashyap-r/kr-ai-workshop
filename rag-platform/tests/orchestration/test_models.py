@@ -485,3 +485,82 @@ def test_query_execution_error_code_values() -> None:
         "execution_failed"
     )
 
+def test_outcome_preserves_diagnostics() -> None:
+    context = QueryExecutionContext(
+        request_id="request-001",
+        execution_id="execution-001",
+        tenant_id="tenant-001",
+        principal_id="user-001",
+    )
+    diagnostics = {
+        "error_count": 2,
+        "unknown_citation_count": 1,
+        "malformed_marker_count": 1,
+    }
+
+    outcome = QueryExecutionOutcome[str](
+        context=context,
+        status=QueryExecutionStatus.SUCCEEDED,
+        result="Answer",
+        diagnostics=diagnostics,
+    )
+
+    assert outcome.diagnostics == diagnostics
+
+
+def test_outcome_diagnostics_default_to_empty_mapping() -> None:
+    context = QueryExecutionContext(
+        request_id="request-001",
+        execution_id="execution-001",
+        tenant_id="tenant-001",
+        principal_id="user-001",
+    )
+
+    outcome = QueryExecutionOutcome[str](
+        context=context,
+        status=QueryExecutionStatus.SUCCEEDED,
+        result="Answer",
+    )
+
+    assert outcome.diagnostics == {}
+
+
+def test_outcome_diagnostics_are_immutable() -> None:
+    context = QueryExecutionContext(
+        request_id="request-001",
+        execution_id="execution-001",
+        tenant_id="tenant-001",
+        principal_id="user-001",
+    )
+
+    outcome = QueryExecutionOutcome[str](
+        context=context,
+        status=QueryExecutionStatus.SUCCEEDED,
+        result="Answer",
+        diagnostics={"error_count": 2},
+    )
+
+    with pytest.raises(TypeError):
+        outcome.diagnostics["error_count"] = 5  # type: ignore[index]
+
+
+def test_outcome_diagnostics_defensively_copy_input_mapping() -> None:
+    context = QueryExecutionContext(
+        request_id="request-001",
+        execution_id="execution-001",
+        tenant_id="tenant-001",
+        principal_id="user-001",
+    )
+    diagnostics: dict[str, int] = {"error_count": 2}
+
+    outcome = QueryExecutionOutcome[str](
+        context=context,
+        status=QueryExecutionStatus.SUCCEEDED,
+        result="Answer",
+        diagnostics=diagnostics,
+    )
+
+    diagnostics["error_count"] = 10
+    diagnostics["new_count"] = 3
+
+    assert outcome.diagnostics == {"error_count": 2}

@@ -1,6 +1,7 @@
-from collections.abc import Sequence
-from dataclasses import dataclass
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
 from enum import StrEnum
+from types import MappingProxyType
 
 from rag_platform.citations.resolver import CitationSource
 from rag_platform.domain.models import (
@@ -52,8 +53,14 @@ class QueryExecutionOutcome[T]:
     result: T | None = None
     error: str | None = None
     error_code: QueryExecutionErrorCode | None = None
+    diagnostics: Mapping[str, int] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
+        object.__setattr__(
+            self,
+            "diagnostics",
+            MappingProxyType(dict(self.diagnostics)),
+        )
         if self.status == QueryExecutionStatus.SUCCEEDED:
             if self.result is None:
                 raise ValueError(

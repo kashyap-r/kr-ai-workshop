@@ -56,9 +56,9 @@ class QueryOrchestrator:
             return QueryExecutionOutcome(
                 context=context,
                 status=QueryExecutionStatus.FAILED,
-                result=None,
                 error=str(exc),
                 error_code=exc.error_code,
+                diagnostics=exc.diagnostics,
             )
 
         except Exception as exc:

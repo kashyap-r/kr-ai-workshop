@@ -40,6 +40,11 @@ class RAGCapabilityAdapter:
             raise QueryCapabilityError(
                 error_code=QueryExecutionErrorCode.CITATION_GROUNDING,
                 message=str(exc),
+                diagnostics={
+                    "error_count": len(exc.validation.errors),
+                    "unknown_citation_count": len(exc.validation.unknown_chunk_ids),
+                    "malformed_marker_count": len(exc.validation.malformed_markers),
+                },
             ) from exc
 
         except GenerationError as exc:

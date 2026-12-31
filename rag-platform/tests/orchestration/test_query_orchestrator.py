@@ -399,3 +399,29 @@ def test_execute_preserves_invalid_query_error_code(
     assert outcome.error == "top_k must be positive."
     assert outcome.error_code == QueryExecutionErrorCode.INVALID_QUERY
     assert outcome.context is execution_context
+
+def test_execute_preserves_capability_error_diagnostics(
+    orchestrator: QueryOrchestrator,
+    rag_adapter: Mock,
+    execution_context: QueryExecutionContext,
+) -> None:
+    expected_diagnostics = {
+        "error_count": 2,
+        "unknown_citation_count": 1,
+        "malformed_marker_count": 1,
+    }
+
+    rag_adapter.execute.side_effect = QueryCapabilityError(
+        error_code=QueryExecutionErrorCode.CITATION_GROUNDING,
+        message="Citation validation failed",
+        diagnostics=expected_diagnostics,
+    )
+
+    outcome = orchestrator.execute(
+        context=execution_context,
+        query="What is the leave policy?",
+    )
+
+    assert outcome.status == QueryExecutionStatus.FAILED
+    assert outcome.error_code == QueryExecutionErrorCode.CITATION_GROUNDING
+    assert outcome.diagnostics == expected_diagnostics
