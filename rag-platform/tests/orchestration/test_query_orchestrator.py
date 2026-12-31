@@ -1,0 +1,233 @@
+from typing import cast
+from unittest.mock import Mock, create_autospec
+
+import pytest
+
+from rag_platform.domain.models import (
+    ContextPackage,
+    GenerationResult,
+)
+from rag_platform.orchestration.models import (
+    QueryCapability,
+    QueryExecutionContext,
+    QueryExecutionOutcome,
+    QueryExecutionPlan,
+    QueryExecutionStatus,
+    RAGCapabilityResult,
+)
+from rag_platform.orchestration.query_orchestrator import QueryOrchestrator
+from rag_platform.orchestration.rag_adapter import RAGCapabilityAdapter
+
+
+def test_orchestrator_accepts_rag_adapter() -> None:
+    adapter = create_autospec(RAGCapabilityAdapter, instance=True)
+
+    orchestrator = QueryOrchestrator(adapter)
+
+    assert orchestrator._rag_adapter is adapter
+
+
+def test_build_plan_selects_rag_capability() -> None:
+    adapter = create_autospec(RAGCapabilityAdapter, instance=True)
+    orchestrator = QueryOrchestrator(adapter)
+
+    plan = orchestrator._build_plan(
+        query="What is the leave policy?",
+        top_k=5,
+    )
+
+    assert isinstance(plan, QueryExecutionPlan)
+    assert plan.capability is QueryCapability.RAG
+    assert plan.query == "What is the leave policy?"
+    assert plan.top_k == 5
+
+
+def test_build_plan_preserves_custom_top_k() -> None:
+    adapter = create_autospec(RAGCapabilityAdapter, instance=True)
+    orchestrator = QueryOrchestrator(adapter)
+
+    plan = orchestrator._build_plan(
+        query="Explain parental leave",
+        top_k=10,
+    )
+
+    assert plan.top_k == 10
+
+@pytest.fixture
+def execution_context() -> QueryExecutionContext:
+    return QueryExecutionContext(
+        request_id="req-001",
+        execution_id="exec-001",
+        tenant_id="tenant-001",
+        principal_id="user-001",
+    )
+
+
+@pytest.fixture
+def rag_adapter() -> Mock:
+    return cast(
+        Mock,
+        create_autospec(RAGCapabilityAdapter, instance=True),
+    )
+
+
+@pytest.fixture
+def orchestrator(rag_adapter: Mock) -> QueryOrchestrator:
+    return QueryOrchestrator(
+        rag_adapter=cast(RAGCapabilityAdapter, rag_adapter),
+    )
+
+
+@pytest.fixture
+def rag_capability_result() -> RAGCapabilityResult:
+    return RAGCapabilityResult(
+        retrieval_results=(),
+        context_package=ContextPackage(
+            query="What is the leave policy?",
+            chunks=(),
+            context_text="Leave policy context",
+            token_count=10,
+        ),
+        generation_result=GenerationResult(
+            answer="Employees are entitled to leave.",
+            provider="openai",
+            model="test-model",
+        ),
+        citation_sources=(),
+    )
+
+"""
+Test 1 — Adapter is invoked with the expected context and plan
+"""
+def test_execute_invokes_rag_adapter(
+    orchestrator: QueryOrchestrator,
+    rag_adapter: Mock,
+    execution_context: QueryExecutionContext,
+    rag_capability_result: RAGCapabilityResult,
+) -> None:
+    rag_adapter.execute.return_value = rag_capability_result
+
+    orchestrator.execute(
+        context=execution_context,
+        query="What is the leave policy?",
+        top_k=5,
+    )
+
+    expected_plan = QueryExecutionPlan(
+        capability=QueryCapability.RAG,
+        query="What is the leave policy?",
+        top_k=5,
+    )
+
+    rag_adapter.execute.assert_called_once_with(
+        context=execution_context,
+        plan=expected_plan,
+    )
+
+"""
+Test 2 — Successful execution returns typed outcome
+"""
+def test_execute_returns_successful_outcome(
+    orchestrator: QueryOrchestrator,
+    rag_adapter: Mock,
+    execution_context: QueryExecutionContext,
+    rag_capability_result: RAGCapabilityResult,
+) -> None:
+    rag_adapter.execute.return_value = rag_capability_result
+
+    outcome = orchestrator.execute(
+        context=execution_context,
+        query="What is the leave policy?",
+    )
+
+    assert isinstance(outcome, QueryExecutionOutcome)
+    assert outcome.context is execution_context
+    assert outcome.status is QueryExecutionStatus.SUCCEEDED
+    assert outcome.result is rag_capability_result
+    assert outcome.error is None
+
+"""
+Test 3 — Custom top_k is propagated
+"""
+def test_execute_preserves_custom_top_k(
+    orchestrator: QueryOrchestrator,
+    rag_adapter: Mock,
+    execution_context: QueryExecutionContext,
+    rag_capability_result: RAGCapabilityResult,
+) -> None:
+    rag_adapter.execute.return_value = rag_capability_result
+
+    orchestrator.execute(
+        context=execution_context,
+        query="Explain parental leave",
+        top_k=10,
+    )
+
+    expected_plan = QueryExecutionPlan(
+        capability=QueryCapability.RAG,
+        query="Explain parental leave",
+        top_k=10,
+    )
+
+    rag_adapter.execute.assert_called_once_with(
+        context=execution_context,
+        plan=expected_plan,
+    )
+
+"""Test 1 — Adapter exception produces FAILED outcome"""
+def test_execute_returns_failed_outcome_on_adapter_exception(
+    orchestrator: QueryOrchestrator,
+    rag_adapter: Mock,
+    execution_context: QueryExecutionContext,
+) -> None:
+    rag_adapter.execute.side_effect = RuntimeError(
+        "RAG pipeline failed"
+    )
+
+    outcome = orchestrator.execute(
+        context=execution_context,
+        query="What is the leave policy?",
+    )
+
+    assert outcome.status is QueryExecutionStatus.FAILED
+    assert outcome.result is None
+    assert outcome.error == "RuntimeError: RAG pipeline failed"
+    assert outcome.context is execution_context
+
+"""Test 2 — Failure outcome retains execution context"""
+def test_execute_preserves_context_on_failure(
+    orchestrator: QueryOrchestrator,
+    rag_adapter: Mock,
+    execution_context: QueryExecutionContext,
+) -> None:
+    rag_adapter.execute.side_effect = ValueError(
+        "Invalid RAG input"
+    )
+
+    outcome = orchestrator.execute(
+        context=execution_context,
+        query="Invalid query",
+    )
+
+    assert outcome.context.request_id == "req-001"
+    assert outcome.context.execution_id == "exec-001"
+    assert outcome.context.tenant_id == "tenant-001"
+    assert outcome.context.principal_id == "user-001"
+    assert outcome.status is QueryExecutionStatus.FAILED
+
+"""Test 3 — Adapter invoked only once on failure"""
+def test_execute_does_not_retry_failed_capability(
+    orchestrator: QueryOrchestrator,
+    rag_adapter: Mock,
+    execution_context: QueryExecutionContext,
+) -> None:
+    rag_adapter.execute.side_effect = RuntimeError(
+        "RAG pipeline failed"
+    )
+
+    orchestrator.execute(
+        context=execution_context,
+        query="What is the leave policy?",
+    )
+
+    rag_adapter.execute.assert_called_once()
