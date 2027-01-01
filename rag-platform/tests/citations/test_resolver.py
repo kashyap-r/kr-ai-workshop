@@ -1,3 +1,6 @@
+from collections.abc import Mapping
+from typing import cast
+
 import pytest
 
 from rag_platform.citations.resolver import (
@@ -12,25 +15,34 @@ from rag_platform.domain.models import (
 from rag_platform.domain.types import ChunkID, DocumentID
 
 
-def make_context(metadata: dict[str, object] | None = None) -> ContextPackage:
+def make_context(
+    metadata: Mapping[str, object] | None = None,
+) -> ContextPackage:
     chunk = DocumentChunk(
         chunk_id=ChunkID("chunk-1"),
         document_id=DocumentID("doc-1"),
         document_version=1,
         chunking_version="test",
         text="sample evidence",
-        metadata=metadata or {},
+        metadata=cast(Mapping[str, str], metadata or {}),
         sequence_number=0,
         start_offset=0,
         end_offset=15,
     )
+
     return ContextPackage(
         query="test query",
-        chunks=(ContextChunk(chunk=chunk, score=1.0, rank=1, token_count=3),),
+        chunks=(
+            ContextChunk(
+                chunk=chunk,
+                score=1.0,
+                rank=1,
+                token_count=3,
+            ),
+        ),
         context_text="sample evidence",
         token_count=3,
     )
-
 
 def test_resolves_citation_from_exact_context_and_safe_metadata() -> None:
     context = make_context({

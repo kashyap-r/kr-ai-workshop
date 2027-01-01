@@ -1,6 +1,8 @@
+from typing import cast
 from unittest.mock import MagicMock, patch
 
 import pytest
+from openai import OpenAI
 
 from rag_platform.domain.models import (
     GenerationConfig,
@@ -11,18 +13,19 @@ from rag_platform.generation.providers.openai_client import OpenAIModelClient
 
 
 @pytest.fixture
-def mock_openai_client():
-    client = MagicMock()
-    return client
+def mock_openai_client() -> MagicMock:
+    return MagicMock()
 
 
 @pytest.fixture
-def model_client(mock_openai_client):
-    return OpenAIModelClient(client=mock_openai_client)
+def model_client(
+    mock_openai_client: MagicMock,
+) -> OpenAIModelClient:
+    return OpenAIModelClient(client=cast(OpenAI, mock_openai_client))
 
 
 @pytest.fixture
-def generation_prompt():
+def generation_prompt() -> GenerationPrompt:
     return GenerationPrompt(
         system_instruction="You are a helpful assistant.",
         user_prompt="Explain RAG briefly.",
@@ -30,7 +33,7 @@ def generation_prompt():
 
 
 @pytest.fixture
-def generation_config():
+def generation_config() -> GenerationConfig:
     return GenerationConfig(
         model="gpt-4.1-mini",
         temperature=0.2,
@@ -39,7 +42,7 @@ def generation_config():
 
 
 @pytest.fixture
-def mock_response():
+def mock_response() -> MagicMock:
     response = MagicMock()
     response.output_text = "  RAG combines retrieval and generation.  "
     response.status = "completed"
@@ -51,14 +54,13 @@ def mock_response():
 
     return response
 
-
 def test_successful_generation(
-    model_client,
-    mock_openai_client,
-    generation_prompt,
-    generation_config,
-    mock_response,
-):
+    model_client: OpenAIModelClient,
+    mock_openai_client: MagicMock,
+    generation_prompt: GenerationPrompt,
+    generation_config: GenerationConfig,
+    mock_response: MagicMock,
+) -> None:
     mock_openai_client.responses.create.return_value = mock_response
 
     result = model_client.generate(
@@ -75,12 +77,12 @@ def test_successful_generation(
 
 
 def test_responses_api_receives_expected_arguments(
-    model_client,
-    mock_openai_client,
-    generation_prompt,
-    generation_config,
-    mock_response,
-):
+    model_client: OpenAIModelClient,
+    mock_openai_client: MagicMock,
+    generation_prompt: GenerationPrompt,
+    generation_config: GenerationConfig,
+    mock_response: MagicMock,
+) -> None:
     mock_openai_client.responses.create.return_value = mock_response
 
     model_client.generate(
@@ -98,11 +100,11 @@ def test_responses_api_receives_expected_arguments(
 
 
 def test_gpt5_does_not_send_temperature(
-    model_client,
-    mock_openai_client,
-    generation_prompt,
-    mock_response,
-):
+    model_client: OpenAIModelClient,
+    mock_openai_client: MagicMock,
+    generation_prompt: GenerationPrompt,
+    mock_response: MagicMock,
+) -> None:
     mock_openai_client.responses.create.return_value = mock_response
 
     config = GenerationConfig(
@@ -122,11 +124,11 @@ def test_gpt5_does_not_send_temperature(
 
 
 def test_gpt5_model_matching_is_case_insensitive(
-    model_client,
-    mock_openai_client,
-    generation_prompt,
-    mock_response,
-):
+    model_client: OpenAIModelClient,
+    mock_openai_client: MagicMock,
+    generation_prompt: GenerationPrompt,
+    mock_response: MagicMock,
+) -> None:
     mock_openai_client.responses.create.return_value = mock_response
 
     config = GenerationConfig(
@@ -142,12 +144,12 @@ def test_gpt5_model_matching_is_case_insensitive(
 
 
 def test_empty_output_raises_generation_error(
-    model_client,
-    mock_openai_client,
-    generation_prompt,
-    generation_config,
-    mock_response,
-):
+    model_client: OpenAIModelClient,
+    mock_openai_client: MagicMock,
+    generation_prompt: GenerationPrompt,
+    generation_config:GenerationConfig,
+    mock_response: MagicMock,
+) -> None:
     mock_response.output_text = "   "
     mock_openai_client.responses.create.return_value = mock_response
 
@@ -162,12 +164,12 @@ def test_empty_output_raises_generation_error(
 
 
 def test_missing_output_text_raises_generation_error(
-    model_client,
-    mock_openai_client,
-    generation_prompt,
-    generation_config,
-    mock_response,
-):
+    model_client: OpenAIModelClient,
+    mock_openai_client: MagicMock,
+    generation_prompt: GenerationPrompt,
+    generation_config: GenerationConfig,
+    mock_response: MagicMock,
+) -> None:
     mock_response.output_text = None
     mock_openai_client.responses.create.return_value = mock_response
 
@@ -179,11 +181,11 @@ def test_missing_output_text_raises_generation_error(
 
 
 def test_provider_exception_is_wrapped_in_generation_error(
-    model_client,
-    mock_openai_client,
-    generation_prompt,
-    generation_config,
-):
+    model_client: OpenAIModelClient,
+    mock_openai_client: MagicMock,
+    generation_prompt: GenerationPrompt,
+    generation_config: GenerationConfig,
+) -> None:
     mock_openai_client.responses.create.side_effect = RuntimeError(
         "Simulated provider failure"
     )
@@ -199,12 +201,12 @@ def test_provider_exception_is_wrapped_in_generation_error(
 
 
 def test_missing_usage_returns_none_for_token_counts(
-    model_client,
-    mock_openai_client,
-    generation_prompt,
-    generation_config,
-    mock_response,
-):
+    model_client: OpenAIModelClient,
+    mock_openai_client: MagicMock,
+    generation_prompt: GenerationPrompt,
+    generation_config: GenerationConfig,
+    mock_response: MagicMock,
+) -> None:
     mock_response.usage = None
     mock_openai_client.responses.create.return_value = mock_response
 
@@ -217,7 +219,9 @@ def test_missing_usage_returns_none_for_token_counts(
     assert result.completion_tokens is None
 
 
-def test_missing_api_key_raises_generation_error(monkeypatch):
+def test_missing_api_key_raises_generation_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
 
     with patch(
@@ -232,7 +236,9 @@ def test_missing_api_key_raises_generation_error(monkeypatch):
         mock_openai.assert_not_called()
 
 
-def test_api_key_initializes_openai_client(monkeypatch):
+def test_api_key_initializes_openai_client(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setenv("OPENAI_API_KEY", "test-api-key")
 
     with patch(

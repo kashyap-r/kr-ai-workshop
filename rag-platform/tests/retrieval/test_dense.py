@@ -1,27 +1,42 @@
+from collections.abc import Sequence
+
 import pytest
 
+from rag_platform.domain.models import DocumentChunk, RetrievalResult
 from rag_platform.retrieval import DenseRetriever
 
 
 class FakeEmbeddingModel:
-    def embed(self, texts):
-        assert texts == ["work from home"]
+    def embed(
+        self,
+        texts: Sequence[str],
+    ) -> Sequence[Sequence[float]]:
+        assert list(texts) == ["work from home"]
         return [[0.1, 0.2, 0.3]]
 
 
 class FakeVectorStore:
-    def query(self, embedding, *, top_k):
-        assert embedding == [0.1, 0.2, 0.3]
+    def query(
+        self,
+        embedding: Sequence[float],
+        *,
+        top_k: int,
+    ) -> list[RetrievalResult]:
+        assert list(embedding) == [0.1, 0.2, 0.3]
         assert top_k == 3
         return []
 
-    def upsert(self, *args, **kwargs):
+    def upsert(
+        self,
+        chunks: Sequence[DocumentChunk],
+        embeddings: Sequence[Sequence[float]],
+    ) -> None:
         pass
 
-    def delete(self, *args, **kwargs):
+    def delete(self, ids: Sequence[str]) -> None:
         pass
 
-    def delete_all(self, *args, **kwargs):
+    def delete_all(self) -> None:
         pass
 
 

@@ -1,7 +1,8 @@
 from collections.abc import Sequence
 from typing import cast
 
-from rag_platform.domain.models import ChunkID, DocumentChunk, DocumentID
+from rag_platform.domain.models import DocumentChunk, RetrievalResult
+from rag_platform.domain.types import ChunkID, DocumentID
 from rag_platform.indexing import Indexer, IndexManifest
 
 
@@ -34,7 +35,8 @@ class FakeVectorStore:
     def delete_all(self) -> None:
         self.delete_all_calls += 1
 
-    def query(self, embedding: Sequence[float], *, top_k: int):
+    def query(self, embedding: Sequence[float],
+              *, top_k: int,) -> list[RetrievalResult]:
         return []
 
 

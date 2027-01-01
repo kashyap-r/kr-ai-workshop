@@ -9,7 +9,9 @@ from rag_platform.domain.contracts import (
     Retriever,
 )
 from rag_platform.domain.models import (
+    ContextPackage,
     DocumentChunk,
+    GenerationResult,
     ParsedDocument,
     RetrievalResult,
     SourceDocument,
@@ -53,18 +55,18 @@ class FakeReranker:
     def rerank(
         self,
         query: str,
-        results: Sequence[RetrievalResult],
+        context: Sequence[RetrievalResult],
     ) -> Sequence[RetrievalResult]:
-        return results
+        return context
 
 
 class FakeGenerator:
-    def generate(
-        self,
-        query: str,
-        context: Sequence[RetrievalResult],
-    ) -> str:
-        return "fake answer"
+    def generate(self, context: ContextPackage) -> GenerationResult:
+        return GenerationResult(
+            answer="fake answer",
+            provider="fake",
+            model="fake-model",
+        )
 
 def test_parser_satisfies_contract() -> None:
     parser: Parser = FakeParser()
@@ -99,4 +101,15 @@ def test_reranker_satisfies_contract() -> None:
 def test_generator_satisfies_contract() -> None:
     generator: Generator = FakeGenerator()
 
-    assert generator.generate("policy", []) == "fake answer"
+    context = ContextPackage(
+        query="policy",
+        chunks=(),
+        context_text="Test context",
+        token_count=2,
+    )
+
+    result = generator.generate(context)
+
+    assert result.answer == "fake answer"
+    assert result.provider == "fake"
+    assert result.model == "fake-model"
