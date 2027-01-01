@@ -4,12 +4,12 @@ from rag_platform.context.assembler import (
     ContextAssembler,
     ContextAssemblyConfig,
 )
+from rag_platform.context.token_counter import ApproximateTokenCounter
 from rag_platform.domain.models import (
-    ChunkID,
     DocumentChunk,
-    DocumentID,
     RetrievalResult,
 )
+from rag_platform.domain.types import ChunkID, DocumentID
 
 
 def make_result(
@@ -93,7 +93,9 @@ def test_different_chunks_from_same_document_are_retained() -> None:
     assert len(package.chunks) == 2
 
 """ TEsting Context Budget """
-class FixedTokenCounter:
+class FixedTokenCounter(ApproximateTokenCounter):
+    """Return predefined token counts for deterministic tests."""
+
     def __init__(self, counts: dict[str, int]) -> None:
         self._counts = counts
 

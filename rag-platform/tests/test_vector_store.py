@@ -1,11 +1,29 @@
+from collections.abc import Sequence
+
+from rag_platform.domain.models import DocumentChunk, RetrievalResult
 from rag_platform.vector_store import VectorStore
 
 
 class FakeVectorStore:
-    def upsert(self, chunks, embeddings) -> None:
+    def upsert(
+        self,
+        chunks: Sequence[DocumentChunk],
+        embeddings: Sequence[Sequence[float]],
+    ) -> None:
         pass
 
-    def query(self, embedding, *, top_k):
+    def delete(self, ids: Sequence[str]) -> None:
+        pass
+
+    def delete_all(self) -> None:
+        pass
+
+    def query(
+        self,
+        embedding: Sequence[float],
+        *,
+        top_k: int,
+    ) -> list[RetrievalResult]:
         return []
 
 

@@ -12,12 +12,17 @@ from rag_platform.context import ContextAssembler
 from rag_platform.domain.models import GenerationConfig
 from rag_platform.embeddings import SentenceTransformerEmbeddingModel
 from rag_platform.generation.answer_generator import AnswerGenerator
-from rag_platform.generation.errors import GenerationError
 from rag_platform.generation.prompt_builder import PromptBuilder
 from rag_platform.generation.providers.openai_client import OpenAIModelClient
 from rag_platform.logging import configure_logging
+from rag_platform.orchestration.models import (
+    QueryExecutionContext,
+    QueryExecutionErrorCode,
+    QueryExecutionStatus,
+)
+from rag_platform.orchestration.query_orchestrator import QueryOrchestrator
+from rag_platform.orchestration.rag_adapter import RAGCapabilityAdapter
 from rag_platform.query import QueryService
-from rag_platform.query.service import CitationGroundingError
 from rag_platform.retrieval import (
     BM25IndexStore,
     BM25Retriever,
@@ -179,6 +184,14 @@ def create_query_service() -> QueryService:
 
 query_service = create_query_service()
 
+rag_adapter = RAGCapabilityAdapter(
+    query_service=query_service,
+)
+
+query_orchestrator = QueryOrchestrator(
+    rag_adapter=rag_adapter,
+)
+
 
 # -------------------------------------------------------------------
 # FastAPI application
@@ -281,10 +294,18 @@ def query(
 
     request_id = request.state.request_id
 
+    execution_context = QueryExecutionContext(
+        request_id=request_id,
+        execution_id=str(uuid4()),
+        tenant_id=None,
+        principal_id=None,
+    )
+
     logger.info(
         "query_started",
         extra={
             "request_id": request_id,
+            "execution_id": execution_context.execution_id,
             "top_k": payload.top_k,
             "query_length": len(payload.query),
         },
@@ -292,96 +313,82 @@ def query(
 
     start = perf_counter()
 
-    try:
-        # M7 → M8 → M9 → M10 → M11 → M12
-        results, context_package, generation_result, citation_sources = (
-            query_service.query_with_generation(
-                query=payload.query,
-                top_k=payload.top_k,
+    outcome = query_orchestrator.execute(
+        context=execution_context,
+        query=payload.query,
+        top_k=payload.top_k,
+    )
+
+    if outcome.status is QueryExecutionStatus.FAILED:
+        latency_ms = (perf_counter() - start) * 1000
+
+        error_code = outcome.error_code
+
+        # logger.warning(
+        #     "query_execution_failed",
+        #     extra={
+        #         "request_id": request_id,
+        #         "execution_id": execution_context.execution_id,
+        #         "error_code": (
+        #             error_code.value if error_code else None
+        #         ),
+        #         "latency_ms": round(latency_ms, 2),
+        #     },
+        # )
+
+        logger.error(
+            "query_execution_failed",
+            extra={
+                "request_id": request_id,
+                "execution_id": execution_context.execution_id,
+                "error_code": outcome.error_code.value if outcome.error_code else None,
+                "diagnostics": dict(outcome.diagnostics),
+            },
+        )
+
+        if error_code is QueryExecutionErrorCode.CITATION_GROUNDING:
+            raise HTTPException(
+                status_code=502,
+                detail="Generated answer failed citation validation.",
             )
-        )
 
-    # Handling citation validation failure
-    except CitationGroundingError as exc:
-        latency_ms = (perf_counter() - start) * 1000
+        if error_code is QueryExecutionErrorCode.GENERATION:
+            raise HTTPException(
+                status_code=502,
+                detail="Answer generation failed.",
+            )
 
-        logger.warning(
-            "citation_grounding_failed",
-            extra={
-                "request_id": request_id,
-                "error_count": len(exc.validation.errors),
-                "unknown_citation_count": len(
-                    exc.validation.unknown_chunk_ids
-                ),
-                "malformed_marker_count": len(
-                    exc.validation.malformed_markers
-                ),
-                "latency_ms": round(latency_ms, 2),
-            },
-        )
-
-        raise HTTPException(
-            status_code=502,
-            detail="Generated answer failed citation validation.",
-        ) from exc
-
-    # a generic error
-    except ValueError as exc:
-        latency_ms = (perf_counter() - start) * 1000
-
-        logger.warning(
-            "query_validation_failed",
-            extra={
-                "request_id": request_id,
-                "top_k": payload.top_k,
-                "query_length": len(payload.query),
-                "latency_ms": round(latency_ms, 2),
-                "error_type": type(exc).__name__,
-            },
-        )
-
-        raise HTTPException(
-            status_code=400,
-            detail=str(exc),
-        ) from exc
-
-    except GenerationError as exc:
-        latency_ms = (perf_counter() - start) * 1000
-
-        logger.exception(
-            "answer_generation_failed",
-            extra={
-                "request_id": request_id,
-                "top_k": payload.top_k,
-                "query_length": len(payload.query),
-                "latency_ms": round(latency_ms, 2),
-                "error_type": type(exc).__name__,
-            },
-        )
-
-        raise HTTPException(
-            status_code=502,
-            detail="Answer generation failed.",
-        ) from exc
-
-    except Exception as exc:
-        latency_ms = (perf_counter() - start) * 1000
-
-        logger.exception(
-            "query_failed",
-            extra={
-                "request_id": request_id,
-                "top_k": payload.top_k,
-                "query_length": len(payload.query),
-                "latency_ms": round(latency_ms, 2),
-                "error_type": type(exc).__name__,
-            },
-        )
+        if error_code is QueryExecutionErrorCode.INVALID_QUERY:
+            raise HTTPException(
+                status_code=400,
+                detail=outcome.error,
+            )
 
         raise HTTPException(
             status_code=503,
             detail="Query service unavailable.",
-        ) from exc
+        )
+
+    if outcome.result is None:
+        # Defensive guard: a successful outcome must contain a result.
+        logger.error(
+            "query_execution_missing_result",
+            extra={
+                "request_id": request_id,
+                "execution_id": execution_context.execution_id,
+            },
+        )
+        raise HTTPException(
+            status_code=503,
+            detail="Query service unavailable.",
+        )
+
+    rag_result = outcome.result
+
+    results = rag_result.retrieval_results
+    context_package = rag_result.context_package
+    generation_result = rag_result.generation_result
+    citation_sources = rag_result.citation_sources
 
     latency_ms = (perf_counter() - start) * 1000
 
@@ -389,6 +396,7 @@ def query(
         "query_completed",
         extra={
             "request_id": request_id,
+            "execution_id": execution_context.execution_id,
             "top_k": payload.top_k,
             "result_count": len(results),
             "context_chunk_count": len(context_package.chunks),

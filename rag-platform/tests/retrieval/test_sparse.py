@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 
 from rag_platform.domain.models import DocumentChunk
@@ -63,7 +65,7 @@ def test_empty_and_non_matching_queries() -> None:
         retriever.retrieve(" ")
 
 
-def test_index_upsert_delete_and_persistence(tmp_path) -> None:
+def test_index_upsert_delete_and_persistence(tmp_path: Path) -> None:
     path = tmp_path / "bm25.json"
     index = BM25IndexStore(path)
     index.upsert([chunk("c1", "remote work"), chunk("c2", "leave policy")])

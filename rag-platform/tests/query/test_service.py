@@ -1,16 +1,18 @@
 from collections.abc import Sequence
+
 import pytest
 
 from rag_platform.citations.resolver import CitationSource
-from rag_platform.query.service import CitationGroundingError
-from rag_platform.domain.models import ContextChunk, GenerationResult
 from rag_platform.domain.models import (
+    ContextChunk,
     ContextPackage,
     DocumentChunk,
+    GenerationResult,
     RetrievalResult,
 )
 from rag_platform.domain.types import ChunkID, DocumentID
 from rag_platform.query import QueryService
+from rag_platform.query.service import CitationGroundingError
 
 
 class FakeRetriever:
